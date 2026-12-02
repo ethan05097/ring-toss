@@ -45,6 +45,11 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .flying-ring:after{content:"";position:absolute;inset:3px;border:2px solid #ffd08a;border-radius:50%;opacity:.7}
 .ring-shadow{position:absolute;z-index:4;left:50%;bottom:22px;width:58px;height:12px;border-radius:50%;background:#61371966;transform:translateX(-50%);filter:none;opacity:0;will-change:transform,opacity}
 .toss-stage.throwing .flying-ring{animation:ringArc var(--flight-duration) cubic-bezier(.22,.7,.25,1) both;will-change:transform,opacity}
+.toss-stage.throwing.cat-block .flying-ring{animation:ringCatDeflect var(--flight-duration) linear both}
+.cat-swat{position:absolute;z-index:6;left:calc(50% + var(--target-x) + 37px);top:34px;font-size:2.35rem;line-height:1;opacity:0;pointer-events:none}
+.cat-swat:before{content:"🐾";position:absolute;left:-12px;top:7px;font-size:1.35rem}
+.toss-stage.throwing.cat-block .cat-swat{animation:catPounce var(--flight-duration) ease-out both}
+.toss-stage.throwing.cat-block .cat-swat:before{animation:catPaw var(--flight-duration) ease-out both}
 .toss-stage.throwing .ring-shadow{animation:shadowArc var(--flight-duration) ease-out both;will-change:transform,opacity}
 .toss-stage.throwing.hit .toss-target{animation:targetWiggle .62s var(--impact-delay) cubic-bezier(.2,.8,.25,1) 1}
 .toss-stage.throwing.hit .pole.aimed{animation:poleImpact .62s var(--impact-delay) cubic-bezier(.2,.8,.25,1) 1}
@@ -67,7 +72,7 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .toss-stage.throwing.miss{animation:missFlash .45s var(--impact-delay) ease-out}
 .toss-caption{position:absolute;z-index:7;bottom:7px;left:0;right:0;font-size:.9rem;font-weight:900;color:#75421e;pointer-events:none;text-shadow:0 1px 2px #fff4d6}
 .spark{position:absolute;z-index:6;top:42px;left:calc(50% + var(--target-x));font-size:1.3rem;opacity:0;pointer-events:none}
-.toss-stage.throwing:not(.power-miss,.overshoot) .spark{animation:sparkPop .55s var(--spark-delay) ease-out forwards}
+.toss-stage.throwing:not(.power-miss,.overshoot,.cat-block) .spark{animation:sparkPop .55s var(--spark-delay) ease-out forwards}
 .impact-burst{position:absolute;z-index:6;left:calc(50% + var(--target-x));top:54px;width:34px;height:34px;border:5px solid #fff1a8;box-shadow:0 0 18px 8px #ffd54fcc;border-radius:50%;opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.2)}
 .toss-stage.throwing:is(.power-miss,.overshoot) .impact-burst{
   top:calc(100% - 41px + var(--power-end));
@@ -81,6 +86,12 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
   border:3px solid #fff4d6;
   box-shadow:0 0 6px 2px #d1934e66
 }
+.toss-stage.throwing.cat-block .impact-burst{
+  top:49px;
+  border-color:#fff4d6;
+  box-shadow:0 0 12px 5px #f8b64ea6;
+  animation:missBurst .28s calc(var(--flight-duration) * .76) ease-out
+}
 .toss-stage.hit .impact-burst:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:1.25rem;font-weight:1000;text-shadow:0 2px 4px #9b5a00}
 .toss-stage.throwing.miracle .impact-burst{
   border-color:#fff7c3;
@@ -92,6 +103,26 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .toss-stage.miss .impact-burst:after{content:"×";position:absolute;inset:0;display:grid;place-items:center;color:#52616d;font-size:1.7rem;font-weight:1000}
 @keyframes ringArc{0%{left:50%;opacity:0;transform:translate3d(-50%,0,0) rotateX(58deg) rotateZ(-12deg) scale(1.08)}8%{opacity:1}28%{left:calc(50% + var(--x1));transform:translate3d(-50%,-38px,0) rotateX(63deg) rotateZ(75deg) scale(1)}58%{left:calc(50% + var(--x2));transform:translate3d(-50%,-91px,0) rotateX(70deg) rotateZ(210deg) scale(.86)}82%{left:calc(50% + var(--x3));transform:translate3d(-50%,-126px,0) rotateX(75deg) rotateZ(315deg) scale(.76)}100%{left:calc(50% + var(--target-x));opacity:1;transform:translate3d(-50%,-136px,0) rotateX(76deg) rotateZ(360deg) scale(.72)}}
 @keyframes ringMissArc{0%{left:50%;opacity:0;transform:translate(-50%,0) rotateX(58deg) rotateZ(-12deg) scale(1.08)}8%{opacity:1}28%{left:calc(50% + var(--x1));transform:translate(-50%,var(--miss-rise-early,-38px)) rotateX(63deg) rotateZ(75deg) scale(1)}58%{left:calc(50% + var(--x2));transform:translate(-50%,var(--miss-rise-mid,-91px)) rotateX(70deg) rotateZ(210deg) scale(.86)}82%{left:calc(50% + var(--x3));transform:translate(-50%,var(--miss-rise-late,-116px)) rotateX(78deg) rotateZ(315deg) scale(.68)}100%{left:calc(50% + var(--miss-end));opacity:1;transform:translate(-50%,var(--miss-land,-82px)) rotateX(85deg) rotateZ(390deg) scale(.5)}}
+@keyframes ringCatDeflect{
+  0%{left:50%;opacity:0;transform:translate3d(-50%,0,0) rotateX(58deg) rotateZ(-12deg) scale(1.08)}
+  8%{opacity:1}
+  28%{left:calc(50% + var(--x1));transform:translate3d(-50%,-44px,0) rotateX(63deg) rotateZ(75deg) scale(1)}
+  58%{left:calc(50% + var(--x2));transform:translate3d(-50%,-101px,0) rotateX(70deg) rotateZ(235deg) scale(.85)}
+  76%{left:calc(50% + var(--target-x));transform:translate3d(-50%,-132px,0) rotateX(74deg) rotateZ(315deg) scale(.75)}
+  90%{left:calc(50% + var(--target-x) - clamp(18px,8%,38px));transform:translate3d(-50%,-108px,0) rotateX(47deg) rotateZ(170deg) scale(.72)}
+  100%{left:calc(50% + var(--target-x) - clamp(30px,12%,60px));opacity:1;transform:translate3d(-50%,-54px,0) rotateX(68deg) rotateZ(40deg) scale(.65)}
+}
+@keyframes catPounce{
+  0%,54%{opacity:0;transform:translate(calc(-50% + 28px),40px) rotate(16deg)}
+  68%{opacity:1;transform:translate(calc(-50% + 10px),11px) rotate(8deg)}
+  76%,88%{opacity:1;transform:translate(-50%,0) rotate(-7deg)}
+  100%{opacity:0;transform:translate(calc(-50% + 30px),28px) rotate(12deg)}
+}
+@keyframes catPaw{
+  0%,67%{opacity:0;transform:translateX(14px) rotate(15deg)}
+  76%{opacity:1;transform:translateX(-9px) rotate(-24deg)}
+  88%,100%{opacity:0;transform:translateX(-17px) rotate(-40deg)}
+}
 @keyframes ringOvershootArc{
   0%{left:50%;z-index:5;opacity:0;transform:translate3d(-50%,0,0) rotateX(58deg) rotateZ(-12deg) scale(1.08)}
   8%{opacity:1}
@@ -152,7 +183,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <details class="subpanel rules-panel home-rules"><summary>📖 遊戲規則（點我查看）</summary>
 <ol>
 <li>輸入挑戰者名稱後開始遊戲，初始有 <strong>50 元</strong>和 <strong>5 個圈圈</strong>。</li>
-<li>點選左、中、右任一柱子，調整力道後再丟圈圈。任何力道都有機會套中，建議力道的套中率較高。每次投擲消耗 1 個圈圈，獎品隨機抽出。</li>
+<li>點選左、中、右任一柱子，調整力道後再丟圈圈。任何力道都有機會套中，建議力道的套中率較高。每次投擲消耗 1 個圈圈，獎品隨機抽出。快套中的圈圈偶爾會被貓拍飛。</li>
 <li>圈圈不足時，可以花 <strong>20 元</strong>購買 <strong>3 個圈圈</strong>；金額不足就不能購買。</li>
 <li>套中的獎品會放進背包，可以到跳蚤市場出售：娃娃 25 元、水槍 15 元、洋芋片 5 元。</li>
 <li>出售獎品後，該獎品會從背包移除；不想賣的獎品可以保留到最後。</li>
@@ -173,13 +204,13 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <button type="button" class="pole-button" aria-pressed="false"><span class="pole" aria-hidden="true"></span><span class="pole-label">中柱</span></button>
 <button type="button" class="pole-button" aria-pressed="false"><span class="pole" aria-hidden="true"></span><span class="pole-label">右柱</span></button>
 </div>
-<div class="impact-burst" aria-hidden="true"></div><div class="ring-shadow"></div><div class="overshoot-trail" aria-hidden="true"></div><div class="flying-ring" id="flyingRing"></div><div class="spark">✨</div>
+<div class="impact-burst" aria-hidden="true"></div><div class="ring-shadow"></div><div class="overshoot-trail" aria-hidden="true"></div><div class="flying-ring" id="flyingRing"></div><div class="cat-swat" aria-hidden="true">🐱</div><div class="spark">✨</div>
 <div class="toss-caption" id="tossCaption">點選左、中、右任一柱子來瞄準！</div>
 </div>
 <div class="toss-power">
 <label for="tossPower">投擲力道 <span id="tossPowerValue" aria-hidden="true">50%</span></label>
 <input id="tossPower" type="range" min="0" max="100" value="50" aria-describedby="tossPowerHint">
-<small id="tossPowerHint">建議力道 40%–60%（套中率 10%，其他力道 5%）</small>
+<small id="tossPowerHint">建議力道 40%–60%（初始套中率 10%，其他力道 5%）</small>
 </div>
 </div>
 <div class="notice" id="notice" aria-live="polite">選擇一個動作，開始你的夜市冒險！</div>
@@ -213,6 +244,7 @@ const tossPower=$("tossPower");
 const minHitPower=40;
 const maxHitPower=60;
 const miracleHitChance=0.0005;
+const catBlockChance=0.10;
 tossPower.addEventListener("input",()=>{
   $("tossPowerValue").textContent=tossPower.value+"%";
 });
@@ -245,9 +277,11 @@ function throwRing(){
   const hitChance=outsidePowerRange ? 0.05 : 0.10;
   const roll=Math.random();
   const miracleHit=roll<miracleHitChance;
-  const got=roll<hitChance?prizes[Math.floor(Math.random()*prizes.length)]:null;
-  const powerMiss=!got&&outsidePowerRange;
-  const effect=got?"hit":tooStrong?"overshoot":tooWeak?"power-miss":"miss";
+  const wouldHit=roll<hitChance;
+  const catBlocked=wouldHit&&!miracleHit&&Math.random()<catBlockChance;
+  const got=wouldHit&&!catBlocked?prizes[Math.floor(Math.random()*prizes.length)]:null;
+  const powerMiss=!wouldHit&&outsidePowerRange;
+  const effect=got?"hit":catBlocked?"cat-block":tooStrong?"overshoot":tooWeak?"power-miss":"miss";
   const flightMs=1500-power*5;
 
   rings--;
@@ -289,6 +323,9 @@ function throwRing(){
       $("tossCaption").textContent="🎉 完美命中！";
       backpack.push(got);
       $("notice").textContent=`🎉 太神啦！你套中了【${got}】！恭喜！`;
+    }else if(catBlocked){
+      $("tossCaption").textContent="🐱 被貓拍飛了！";
+      $("notice").textContent="🐾 差一點就套中！貓咪伸手把圈圈拍飛了。";
     }else if(powerMiss){
       $("tossCaption").textContent=tooWeak?"力道太輕！":"力道太強！";
       $("notice").textContent=tooWeak?"圈圈落在柱子前面了。下次試著加一點力道！":"圈圈飛越柱頂，落到柱子後方了！";
