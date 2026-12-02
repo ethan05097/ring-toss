@@ -140,7 +140,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <details class="subpanel rules-panel home-rules"><summary>📖 遊戲規則（點我查看）</summary>
 <ol>
 <li>輸入挑戰者名稱後開始遊戲，初始有 <strong>50 元</strong>和 <strong>5 個圈圈</strong>。</li>
-<li>點選左、中、右任一柱子，調整力道後再丟圈圈。力道適中才有機會套中，獎品隨機抽出。每次投擲消耗 1 個圈圈。</li>
+<li>點選左、中、右任一柱子，調整力道後再丟圈圈。任何力道都有機會套中，建議力道的套中率較高。每次投擲消耗 1 個圈圈，獎品隨機抽出。</li>
 <li>圈圈不足時，可以花 <strong>20 元</strong>購買 <strong>3 個圈圈</strong>；金額不足就不能購買。</li>
 <li>套中的獎品會放進背包，可以到跳蚤市場出售：娃娃 25 元、水槍 15 元、洋芋片 5 元。</li>
 <li>出售獎品後，該獎品會從背包移除；不想賣的獎品可以保留到最後。</li>
@@ -167,7 +167,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <div class="toss-power">
 <label for="tossPower">投擲力道 <span id="tossPowerValue" aria-hidden="true">50%</span></label>
 <input id="tossPower" type="range" min="0" max="100" value="50" aria-describedby="tossPowerHint">
-<small id="tossPowerHint">建議力道 40%–60%</small>
+<small id="tossPowerHint">建議力道 40%–60%（套中率 10%，其他力道 5%）</small>
 </div>
 </div>
 <div class="notice" id="notice" aria-live="polite">選擇一個動作，開始你的夜市冒險！</div>
@@ -193,7 +193,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <script>
 const prices={"大隻卡比獸娃娃":25,"塑膠水槍":15,"小包洋芋片":5};
 const icons={"大隻卡比獸娃娃":"🧸","塑膠水槍":"🔫","小包洋芋片":"🥔"};
-const prizes=["大隻卡比獸娃娃","塑膠水槍","小包洋芋片",...Array(27).fill("空罐子 (沒中)")];
+const prizes=["大隻卡比獸娃娃","塑膠水槍","小包洋芋片"];
 let player="",coins=50,rings=5,backpack=[],busy=false,selectedPole=null;
 const poleButtons=[...document.querySelectorAll(".pole-button")];
 const $=id=>document.getElementById(id);
@@ -229,6 +229,10 @@ function throwRing(){
   const tooWeak=power<minHitPower;
   const tooStrong=power>maxHitPower;
   const outsidePowerRange=tooWeak||tooStrong;
+  const hitChance=outsidePowerRange ? 0.05 : 0.10;
+  const got=Math.random()<hitChance?prizes[Math.floor(Math.random()*prizes.length)]:null;
+  const powerMiss=!got&&outsidePowerRange;
+  const effect=got?"hit":tooStrong?"overshoot":tooWeak?"power-miss":"miss";
   const flightMs=1500-power*5;
 
   rings--;
@@ -242,11 +246,11 @@ function throwRing(){
   stage.style.setProperty("--flight-duration",flightMs+"ms");
   stage.style.setProperty("--impact-delay",Math.round(flightMs*.8)+"ms");
   stage.style.setProperty("--spark-delay",Math.round(flightMs*.576)+"ms");
-  stage.style.setProperty("--miss-end",(outsidePowerRange?x:x+(x<0?-22:22))+"px");
-  if(tooWeak){
+  stage.style.setProperty("--miss-end",(powerMiss?x:x+(x<0?-22:22))+"px");
+  if(effect==="power-miss"){
     stage.style.setProperty("--power-peak",-(50+power)+"px");
     stage.style.setProperty("--power-end","-18px");
-  }else if(tooStrong){
+  }else if(effect==="overshoot"){
     const excessPower=power-maxHitPower;
     const drift=18+excessPower*.2;
     stage.style.setProperty("--overshoot-peak",-(156+excessPower*.2)+"px");
@@ -254,25 +258,22 @@ function throwRing(){
     stage.style.setProperty("--power-end","-112px");
   }
   pole.classList.add("aimed");
-  const got=outsidePowerRange?null:prizes[Math.floor(Math.random()*prizes.length)];
-  const missed=got==="空罐子 (沒中)";
-  const effect=tooStrong?"overshoot":tooWeak?"power-miss":missed?"miss":"hit";
   $("tossCaption").textContent=`瞄準${target.textContent.trim()}！圈圈飛出去啦！`;
   $("notice").textContent="🎯 圈圈正在飛向獎品架……";
 
   function finishThrow(){
     stage.classList.remove("throwing",effect);
     pole.classList.remove("aimed");
-    if(outsidePowerRange){
-      $("tossCaption").textContent=tooWeak?"力道太輕！":"力道太強！";
-      $("notice").textContent=tooWeak?"圈圈落在柱子前面了。下次試著加一點力道！":"圈圈飛越柱頂，落到柱子後方了！";
-    }else if(missed){
-      $("tossCaption").textContent="💨 哎呀！差一點點！";
-      $("notice").textContent="❌ 哎呀！圈圈彈開了，沒有套中！再接再厲！";
-    }else{
+    if(got){
       $("tossCaption").textContent="🎉 完美命中！";
       backpack.push(got);
       $("notice").textContent=`🎉 太神啦！你套中了【${got}】！恭喜！`;
+    }else if(powerMiss){
+      $("tossCaption").textContent=tooWeak?"力道太輕！":"力道太強！";
+      $("notice").textContent=tooWeak?"圈圈落在柱子前面了。下次試著加一點力道！":"圈圈飛越柱頂，落到柱子後方了！";
+    }else{
+      $("tossCaption").textContent="💨 哎呀！差一點點！";
+      $("notice").textContent="❌ 哎呀！圈圈彈開了，沒有套中！再接再厲！";
     }
     busy=false;
     update();
@@ -280,7 +281,7 @@ function throwRing(){
   }
   requestAnimationFrame(()=>{
     stage.classList.add("throwing",effect);
-    setTimeout(finishThrow,flightMs+(outsidePowerRange?280:250));
+    setTimeout(finishThrow,flightMs+(powerMiss?280:250));
   });
 }
 function buyRings(){if(coins<20){$("notice").textContent="❌ 錢不夠啦！至少需要 20 元才能購買。";return}coins-=20;rings+=3;$("notice").textContent="老闆收下 20 元，遞給你 3 個新圈圈！";update()}
