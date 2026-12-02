@@ -169,6 +169,15 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .inventory{display:flex;flex-wrap:wrap;gap:8px;min-height:40px}.tag{background:#fff;border:1px solid #e3c98e;border-radius:999px;padding:7px 11px;font-size:.92rem}
 .market-item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #ead7ad;border-radius:12px;padding:10px;margin:8px 0}
 .market-item button{padding:8px 12px;font-size:.9rem}.muted{color:#826f58;font-size:.92rem}.result-big{font-size:2.4rem;margin:8px}
+.leaderboard-table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
+.leaderboard-table th,.leaderboard-table td{padding:11px 8px;border-bottom:1px solid #ead7ad}
+.leaderboard-table th{color:#87412b}
+.leaderboard-table th:first-child{width:4.4rem}
+.leaderboard-table th:last-child{width:7rem}
+.leaderboard-table th:last-child,.leaderboard-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.leaderboard-table td{overflow-wrap:anywhere}
+.money-tool-frame{display:block;width:100%;min-height:300px;border:2px solid #ecd19a;border-radius:16px;background:#fff4dc}
+.money-tool-balance{margin:0 0 14px;color:#71321f;font-weight:800}
 footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 @media(max-width:650px){.stats{gap:7px}.stat{padding:9px 5px}.stat strong{font-size:1.25rem}.two-col{grid-template-columns:1fr}.market-item{align-items:flex-start}}
 </style>
@@ -179,16 +188,16 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <section id="start" class="panel center">
 <div style="font-size:4rem">🎯</div><h2>歡迎來到夜市！</h2><p>準備好挑戰你的手氣了嗎？</p>
 <input id="playerName" maxlength="12" placeholder="請輸入挑戰者大名" autocomplete="off">
-<div style="margin-top:18px"><button class="primary" onclick="startGame()">開始挑戰！</button></div>
+<div class="actions"><button class="primary" onclick="startGame()">開始挑戰！</button><button class="light" onclick="openLeaderboard()">🏆 排行榜</button></div>
 <p class="muted">初始資金：50 元　・　免費圈圈：5 個</p>
 <details class="subpanel rules-panel home-rules"><summary>📖 遊戲規則（點我查看）</summary>
 <ol>
 <li>輸入挑戰者名稱後開始遊戲，初始有 <strong>50 元</strong>和 <strong>5 個圈圈</strong>。</li>
 <li>調整力道後，可以選柱丟一個圈圈，或按「一次全丟」。全丟時每個圈圈會各自隨機選左、中、右柱，並使用同一個力道。任何力道都有機會套中，快套中的圈圈偶爾會被貓拍飛。</li>
-<li>圈圈不足時，可以花 <strong>20 元</strong>購買 <strong>3 個圈圈</strong>；金額不足就不能購買。</li>
+<li>每次花 <strong>20 元</strong>可買 <strong>3 個圈圈</strong>，有 <strong>20%</strong> 機率多送 1 個。</li>
 <li>套中的獎品會放進背包，可以到跳蚤市場出售：娃娃 25 元、水槍 15 元、洋芋片 5 元。</li>
 <li>出售獎品後，該獎品會從背包移除；不想賣的獎品可以保留到最後。</li>
-<li>隨時可以選擇結束遊戲，結算目前剩餘金額與背包獎品。</li>
+<li>結束遊戲後，排行榜會以剩餘遊戲幣加上背包獎品的收購價排名。</li>
 </ol><p class="muted">小提醒：遊戲中的抽獎結果是隨機的，祝你有好手氣！</p></details>
 </section>
 <section id="game" class="hidden"><div class="panel">
@@ -223,10 +232,11 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <button class="primary" id="throwAllBtn" onclick="throwRing(true)" disabled>🎯 一次全丟</button>
 <button class="gold" id="buyBtn" onclick="buyRings()">➕ 花 20 元買 3 個圈圈</button>
 <button class="light" id="marketBtn" onclick="goMarket()">🏪 前往跳蚤市場</button>
+<button class="green" id="moneyToolBtn" onclick="openMoneyTool()">💰 賺錢工具</button>
 <button class="light" id="endBtn" onclick="endGame()">🏠 不玩了，回家</button>
 </div>
 <div class="two-col"><div class="subpanel"><h3>🎒 我的背包</h3><div class="inventory" id="inventory"><span class="muted">目前還沒有戰利品</span></div></div>
-<div class="subpanel"><h3>📜 遊戲小提醒</h3><p class="muted">圈圈不足時，可以花 20 元再買 3 個。套中的獎品可以帶去跳蚤市場換錢！</p></div></div>
+<div class="subpanel"><h3>📜 遊戲小提醒</h3><p class="muted">買圈圈時，老闆有 20% 機率多送 1 個。套中的獎品可以帶去跳蚤市場換遊戲幣！</p></div></div>
 </div></section>
 <section id="market" class="panel hidden"><h2>🏪 跳蚤市場</h2><p>老闆正在估價！選擇要賣掉的戰利品，每件獎品只能賣一次。</p>
 <div class="stats"><div class="stat"><small>💰 目前金額</small><strong id="marketCoins">50</strong><small>元</small></div><div class="stat"><small>🎒 背包剩餘</small><strong id="marketCount">0</strong><small>件</small></div><div class="stat"><small>💎 最貴獎品</small><strong id="bestItem" style="font-size:1rem">尚無</strong></div></div>
@@ -234,15 +244,36 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <h3>選擇要出售的獎品</h3><div id="marketList"></div><div class="notice" id="marketNotice" aria-live="polite">把獎品賣掉，換一些零用錢吧！</div>
 <div class="actions"><button class="green" onclick="backToGame()">回到遊戲</button><button class="light" onclick="endGame()">結束冒險、回家</button></div></section>
 <section id="result" class="panel center hidden"><div style="font-size:4rem">🎉</div><h2>夜市冒險結束！</h2><p id="resultName"></p>
-<div class="result-big">💰 <strong id="finalCoins">0</strong> 元</div><p>背包裡還有 <strong id="finalCount">0</strong> 件戰利品</p>
+<div class="result-big">💰 <strong id="finalCoins">0</strong> 元</div><p>背包裡還有 <strong id="finalCount">0</strong> 件戰利品</p><p>本局總資產 <strong id="finalScore">0</strong> 元</p>
 <div class="subpanel" style="text-align:left"><h3>🎒 最終背包</h3><div id="finalInventory" class="inventory"></div><p id="finalBest" class="muted"></p></div>
-<div class="actions"><button class="primary" onclick="location.reload()">再玩一次</button></div></section>
+<div class="actions"><button class="primary" onclick="location.reload()">再玩一次</button><button class="light" onclick="openLeaderboard()">🏆 排行榜</button></div></section>
+<section id="leaderboard" class="panel hidden" aria-labelledby="leaderboardTitle">
+<h2 id="leaderboardTitle">🏆 排行榜</h2>
+<p class="muted">此瀏覽器的前 10 名。分數為結算時的遊戲幣與背包獎品收購價合計。</p>
+<p id="leaderboardEmpty">目前還沒有完成的遊戲紀錄。</p>
+<table class="leaderboard-table hidden" id="leaderboardTable">
+<thead><tr><th scope="col">排名</th><th scope="col">挑戰者</th><th scope="col">總資產</th></tr></thead>
+<tbody id="leaderboardRows"></tbody>
+</table>
+<div class="actions"><button class="light" onclick="closeLeaderboard()">返回</button></div>
+</section>
+<section id="moneyTool" class="panel hidden" aria-labelledby="moneyToolTitle">
+<h2 id="moneyToolTitle">💰 賺錢工具</h2>
+<p class="money-tool-balance">遊戲幣餘額 <strong id="moneyToolCoins">50</strong> 元</p>
+<iframe class="money-tool-frame" id="moneyToolFrame" title="賺錢工具"></iframe>
+<p class="notice" id="moneyToolNotice" aria-live="polite">完成工具的任務後，獎勵會存入本局的遊戲幣。</p>
+<div class="actions"><button class="green" onclick="backToGame()">回到遊戲</button></div>
+</section>
 </main><footer>祝你套圈圈好手氣！🎪</footer>
 <script>
 const prices={"大隻卡比獸娃娃":25,"塑膠水槍":15,"小包洋芋片":5};
 const icons={"大隻卡比獸娃娃":"🧸","塑膠水槍":"🔫","小包洋芋片":"🥔"};
 const prizes=["大隻卡比獸娃娃","塑膠水槍","小包洋芋片"];
 let player="",coins=50,rings=5,backpack=[],busy=false,selectedPole=null;
+let currentScreen="start";
+let leaderboardReturn="start";
+const leaderboardKey="ring-toss-leaderboard-v1";
+let leaderboard=loadLeaderboard();
 const poleButtons=[...document.querySelectorAll(".pole-button")];
 const $=id=>document.getElementById(id);
 const tossPower=$("tossPower");
@@ -250,10 +281,16 @@ const minHitPower=40;
 const maxHitPower=60;
 const miracleHitChance=0.0005;
 const catBlockChance=0.10;
+const extraRingChance=0.20;
 tossPower.addEventListener("input",()=>{
   $("tossPowerValue").textContent=tossPower.value+"%";
 });
-function show(id){["start","game","market","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+function show(id){
+  currentScreen=id;
+  ["start","game","market","result","leaderboard","moneyTool"].forEach(screen=>{
+    $(screen).classList.toggle("hidden",screen!==id);
+  });
+}
 function startGame(){player=$("playerName").value.trim();if(!player){$("playerName").focus();alert("請先輸入挑戰者大名！");return}$("welcome").textContent=`歡迎 ${player}！祝你今天手氣旺旺！`;show("game");update()}
 poleButtons.forEach(button=>{
   button.addEventListener("click",()=>{
@@ -277,6 +314,7 @@ function update(){
   $("throwAllBtn").disabled=cannotThrow;
   $("buyBtn").disabled=busy||coins<20;
   $("marketBtn").disabled=busy;
+  $("moneyToolBtn").disabled=busy;
   $("endBtn").disabled=busy;
   $("inventory").innerHTML=backpack.length?backpack.map(x=>`<span class="tag">${icons[x]} ${x}</span>`).join(""):'<span class="muted">目前還沒有戰利品</span>'}
 function rollRing(hitChance,missEffect){
@@ -429,12 +467,88 @@ function throwRing(all=false){
     },settleMs);
   });
 }
-function buyRings(){if(busy)return;if(coins<20){$("notice").textContent="❌ 錢不夠啦！至少需要 20 元才能購買。";return}coins-=20;rings+=3;$("notice").textContent="老闆收下 20 元，遞給你 3 個新圈圈！";update()}
+function buyRings(){
+  if(busy)return;
+  if(coins<20){
+    $("notice").textContent="❌ 錢不夠啦！至少需要 20 元才能購買。";
+    return;
+  }
+  coins-=20;
+  const bonus=Math.random()<extraRingChance;
+  rings+=bonus?4:3;
+  $("notice").textContent=bonus?"🎁 老闆多送 1 個圈圈！這次拿到 4 個。":"老闆收下 20 元，遞給你 3 個新圈圈！";
+  update();
+}
+
+function openMoneyTool(){
+  if(busy||currentScreen!=="game")return;
+  const frame=$("moneyToolFrame");
+  $("moneyToolCoins").textContent=coins;
+  show("moneyTool");
+  if(!frame.hasAttribute("src"))frame.setAttribute("src","./money-tool.html");
+}
+
+function addGameCoins(amount){
+  if(currentScreen!=="moneyTool"||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(coins+amount))return false;
+  coins+=amount;
+  $("moneyToolCoins").textContent=coins;
+  $("moneyToolNotice").textContent=`💰 獲得 ${amount} 元遊戲幣！`;
+  return true;
+}
+
+function loadLeaderboard(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(leaderboardKey)||"[]");
+    if(!Array.isArray(saved))return [];
+    return saved.filter(entry=>entry&&typeof entry.name==="string"&&Number.isSafeInteger(entry.score)&&entry.score>=0)
+      .sort((a,b)=>b.score-a.score).slice(0,10);
+  }catch{
+    return [];
+  }
+}
+
+function recordScore(score){
+  leaderboard.push({name:player,score});
+  leaderboard.sort((a,b)=>b.score-a.score);
+  leaderboard=leaderboard.slice(0,10);
+  try{
+    localStorage.setItem(leaderboardKey,JSON.stringify(leaderboard));
+  }catch{
+    $("leaderboard").querySelector(".muted").textContent="這次開啟遊戲的前 10 名。分數為遊戲幣與背包獎品收購價合計。";
+  }
+}
+
+function openLeaderboard(){
+  if(currentScreen!=="start"&&currentScreen!=="result")return;
+  leaderboardReturn=currentScreen;
+  const rows=document.createDocumentFragment();
+  leaderboard.forEach(({name,score},index)=>{
+    const row=document.createElement("tr");
+    for(const value of [index+1,name,`${score} 元`]){
+      const cell=document.createElement("td");
+      cell.textContent=value;
+      row.append(cell);
+    }
+    rows.append(row);
+  });
+  $("leaderboardRows").replaceChildren(rows);
+  $("leaderboardEmpty").classList.toggle("hidden",leaderboard.length>0);
+  $("leaderboardTable").classList.toggle("hidden",leaderboard.length===0);
+  show("leaderboard");
+}
+
+function closeLeaderboard(){show(leaderboardReturn)}
+
 function goMarket(){if(busy)return;renderMarket();show("market")}
 function renderMarket(){$("marketCoins").textContent=coins;$("marketCount").textContent=backpack.length;const best=backpack.reduce((a,b)=>prices[b]>prices[a]?b:a,"");$("bestItem").textContent=best?`${best}（${prices[best]}元）`:"尚無";$("marketList").innerHTML=backpack.length?backpack.map((item,i)=>`<div class="market-item"><span>${icons[item]} <strong>${item}</strong><br><small class="muted">收購價：${prices[item]} 元</small></span><button class="green" onclick="sellItem(${i})">賣出</button></div>`).join(""):'<p class="muted">背包是空的，還沒有可以出售的獎品。</p>'}
 function sellItem(i){const item=backpack[i];if(!item)return;const earned=prices[item];backpack.splice(i,1);coins+=earned;$("marketNotice").textContent=`老闆說：「${item} 我收了！給你 ${earned} 元！」`;renderMarket()}
 function backToGame(){show("game");update()}
-function endGame(){if(busy)return;$("resultName").textContent=`${player} 的夜市冒險結束！`;$("finalCoins").textContent=coins;$("finalCount").textContent=backpack.length;$("finalInventory").innerHTML=backpack.length?backpack.map(x=>`<span class="tag">${icons[x]} ${x}</span>`).join(""):'<span class="muted">沒有留下戰利品</span>';const best=backpack.reduce((a,b)=>prices[b]>prices[a]?b:a,"");$("finalBest").textContent=best?`🏆 最貴的戰利品：${best}，價值 ${prices[best]} 元。`:"這次沒有獲得可估價的獎品。";show("result")}
+function endGame(){
+  if(busy||(currentScreen!=="game"&&currentScreen!=="market"))return;
+  const score=coins+backpack.reduce((value,prize)=>value+prices[prize],0);
+  $("finalScore").textContent=score;
+  recordScore(score);
+  $("resultName").textContent=`${player} 的夜市冒險結束！`;$("finalCoins").textContent=coins;$("finalCount").textContent=backpack.length;$("finalInventory").innerHTML=backpack.length?backpack.map(x=>`<span class="tag">${icons[x]} ${x}</span>`).join(""):'<span class="muted">沒有留下戰利品</span>';const best=backpack.reduce((a,b)=>prices[b]>prices[a]?b:a,"");$("finalBest").textContent=best?`🏆 最貴的戰利品：${best}，價值 ${prices[best]} 元。`:"這次沒有獲得可估價的獎品。";show("result")}
 $("playerName").addEventListener("keydown",e=>{if(e.key==="Enter")startGame()});
 </script>
 </body>
