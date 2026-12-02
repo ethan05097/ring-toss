@@ -82,6 +82,12 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
   box-shadow:0 0 6px 2px #d1934e66
 }
 .toss-stage.hit .impact-burst:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:1.25rem;font-weight:1000;text-shadow:0 2px 4px #9b5a00}
+.toss-stage.throwing.miracle .impact-burst{
+  border-color:#fff7c3;
+  box-shadow:0 0 0 3px #f4bd4f,0 0 0 8px #bd8cffaa,0 0 18px 8px #dfa7ff;
+  animation:miracleBurst .45s var(--impact-delay) ease-out
+}
+.toss-stage.miracle .impact-burst:after{content:"×2";font-size:.86rem;color:#623290;text-shadow:0 1px #fff8d0}
 .toss-stage.miss .impact-burst{border-color:#d8e1e8;box-shadow:0 0 10px 4px #71809688}
 .toss-stage.miss .impact-burst:after{content:"×";position:absolute;inset:0;display:grid;place-items:center;color:#52616d;font-size:1.7rem;font-weight:1000}
 @keyframes ringArc{0%{left:50%;opacity:0;transform:translate3d(-50%,0,0) rotateX(58deg) rotateZ(-12deg) scale(1.08)}8%{opacity:1}28%{left:calc(50% + var(--x1));transform:translate3d(-50%,-38px,0) rotateX(63deg) rotateZ(75deg) scale(1)}58%{left:calc(50% + var(--x2));transform:translate3d(-50%,-91px,0) rotateX(70deg) rotateZ(210deg) scale(.86)}82%{left:calc(50% + var(--x3));transform:translate3d(-50%,-126px,0) rotateX(75deg) rotateZ(315deg) scale(.76)}100%{left:calc(50% + var(--target-x));opacity:1;transform:translate3d(-50%,-136px,0) rotateX(76deg) rotateZ(360deg) scale(.72)}}
@@ -105,6 +111,12 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 @keyframes targetWiggle{0%,100%{transform:translateX(-50%) rotate(0)}22%{transform:translateX(-50%) rotate(-8deg)}48%{transform:translateX(-50%) rotate(6deg)}72%{transform:translateX(-50%) rotate(-3deg)}}
 @keyframes poleImpact{0%,100%{transform:rotate(0)}22%{transform:rotate(-11deg)}48%{transform:rotate(8deg)}72%{transform:rotate(-4deg)}}
 @keyframes impactBurst{0%{opacity:1;transform:translate(-50%,-50%) scale(.2)}55%{opacity:.95;transform:translate(-50%,-50%) scale(5.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(6)}}
+@keyframes miracleBurst{
+  0%{opacity:.8;transform:translate(-50%,-50%) scale(.4)}
+  50%{opacity:1;transform:translate(-50%,-50%) scale(1.8)}
+  75%{opacity:.85;transform:translate(-50%,-50%) scale(2)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}
+}
 @keyframes missBurst{0%{opacity:1;transform:translate(-50%,-50%) scale(.25)}35%{opacity:.95;transform:translate(-50%,-50%) scale(2.5)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.4)}}
 @keyframes missTargetBump{0%,100%{transform:translateX(-50%) rotate(0)}25%{transform:translateX(calc(-50% - 4px)) rotate(-2deg)}55%{transform:translateX(calc(-50% + 3px)) rotate(2deg)}}
 @keyframes missPoleBump{0%,100%{transform:rotate(0)}28%{transform:rotate(-5deg)}58%{transform:rotate(4deg)}}
@@ -161,7 +173,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <button type="button" class="pole-button" aria-pressed="false"><span class="pole" aria-hidden="true"></span><span class="pole-label">中柱</span></button>
 <button type="button" class="pole-button" aria-pressed="false"><span class="pole" aria-hidden="true"></span><span class="pole-label">右柱</span></button>
 </div>
-<div class="impact-burst"></div><div class="ring-shadow"></div><div class="overshoot-trail" aria-hidden="true"></div><div class="flying-ring" id="flyingRing"></div><div class="spark">✨</div>
+<div class="impact-burst" aria-hidden="true"></div><div class="ring-shadow"></div><div class="overshoot-trail" aria-hidden="true"></div><div class="flying-ring" id="flyingRing"></div><div class="spark">✨</div>
 <div class="toss-caption" id="tossCaption">點選左、中、右任一柱子來瞄準！</div>
 </div>
 <div class="toss-power">
@@ -200,6 +212,7 @@ const $=id=>document.getElementById(id);
 const tossPower=$("tossPower");
 const minHitPower=40;
 const maxHitPower=60;
+const miracleHitChance=0.0005;
 tossPower.addEventListener("input",()=>{
   $("tossPowerValue").textContent=tossPower.value+"%";
 });
@@ -230,7 +243,9 @@ function throwRing(){
   const tooStrong=power>maxHitPower;
   const outsidePowerRange=tooWeak||tooStrong;
   const hitChance=outsidePowerRange ? 0.05 : 0.10;
-  const got=Math.random()<hitChance?prizes[Math.floor(Math.random()*prizes.length)]:null;
+  const roll=Math.random();
+  const miracleHit=roll<miracleHitChance;
+  const got=roll<hitChance?prizes[Math.floor(Math.random()*prizes.length)]:null;
   const powerMiss=!got&&outsidePowerRange;
   const effect=got?"hit":tooStrong?"overshoot":tooWeak?"power-miss":"miss";
   const flightMs=1500-power*5;
@@ -262,9 +277,15 @@ function throwRing(){
   $("notice").textContent="🎯 圈圈正在飛向獎品架……";
 
   function finishThrow(){
-    stage.classList.remove("throwing",effect);
+    stage.classList.remove("throwing",effect,"miracle");
     pole.classList.remove("aimed");
-    if(got){
+    if(miracleHit){
+      const otherPrizes=prizes.filter(prize=>prize!==got);
+      const secondPrize=otherPrizes[Math.floor(Math.random()*otherPrizes.length)];
+      backpack.push(got,secondPrize);
+      $("tossCaption").textContent="✨ 奇蹟一擊！";
+      $("notice").textContent=`✨ 奇蹟一擊！一次套中【${got}】和【${secondPrize}】！`;
+    }else if(got){
       $("tossCaption").textContent="🎉 完美命中！";
       backpack.push(got);
       $("notice").textContent=`🎉 太神啦！你套中了【${got}】！恭喜！`;
@@ -281,6 +302,7 @@ function throwRing(){
   }
   requestAnimationFrame(()=>{
     stage.classList.add("throwing",effect);
+    if(miracleHit)stage.classList.add("miracle");
     setTimeout(finishThrow,flightMs+(powerMiss?280:250));
   });
 }
