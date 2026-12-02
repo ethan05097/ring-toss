@@ -53,10 +53,10 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .toss-flight.cat-block .cat-swat:before{animation:catPaw var(--flight-duration) ease-out var(--launch-delay) both}
 .toss-flight .ring-shadow{animation:shadowArc var(--flight-duration) ease-out var(--launch-delay) both;will-change:transform,opacity}
 .toss-stage.throwing.hit .toss-target{animation:targetWiggle .62s var(--pole-impact-delay) cubic-bezier(.2,.8,.25,1) 1}
-.toss-stage.throwing.hit .pole.aimed{animation:poleImpact .62s var(--pole-impact-delay) cubic-bezier(.2,.8,.25,1) 1}
+.toss-stage.throwing .pole.pole-hit{animation:poleImpact .62s var(--pole-impact-delay) cubic-bezier(.2,.8,.25,1) 1}
 .toss-flight.hit .impact-burst{animation:impactBurst .75s var(--impact-start) ease-out}
 .toss-stage.throwing.miss .toss-target{animation:missTargetBump .42s var(--pole-impact-delay) ease-out}
-.toss-stage.throwing.miss .pole.aimed{animation:missPoleBump .42s var(--pole-impact-delay) ease-out}
+.toss-stage.throwing .pole.pole-miss{animation:missPoleBump .42s var(--pole-impact-delay) ease-out}
 .toss-flight.miss .impact-burst{animation:missBurst .62s var(--impact-start) ease-out}
 .toss-flight:is(.miss,.power-miss) .flying-ring{animation-name:ringMissArc}
 .toss-flight.overshoot .flying-ring{animation:ringOvershootArc var(--flight-duration) linear var(--launch-delay) both}
@@ -184,7 +184,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <details class="subpanel rules-panel home-rules"><summary>📖 遊戲規則（點我查看）</summary>
 <ol>
 <li>輸入挑戰者名稱後開始遊戲，初始有 <strong>50 元</strong>和 <strong>5 個圈圈</strong>。</li>
-<li>點選左、中、右任一柱子，調整力道後再丟圈圈。任何力道都有機會套中，建議力道的套中率較高。可丟一個，或按「一次全丟」用同一方向和力道丟出所有剩餘圈圈。每個圈圈各自判定，快套中的圈圈偶爾會被貓拍飛。</li>
+<li>調整力道後，可以選柱丟一個圈圈，或按「一次全丟」。全丟時每個圈圈會各自隨機選左、中、右柱，並使用同一個力道。任何力道都有機會套中，快套中的圈圈偶爾會被貓拍飛。</li>
 <li>圈圈不足時，可以花 <strong>20 元</strong>購買 <strong>3 個圈圈</strong>；金額不足就不能購買。</li>
 <li>套中的獎品會放進背包，可以到跳蚤市場出售：娃娃 25 元、水槍 15 元、洋芋片 5 元。</li>
 <li>出售獎品後，該獎品會從背包移除；不想賣的獎品可以保留到最後。</li>
@@ -209,7 +209,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <template id="tossFlightTemplate">
 <div class="toss-flight"><div class="impact-burst"></div><div class="ring-shadow"></div><div class="overshoot-trail"></div><div class="flying-ring"></div><div class="cat-swat">🐱</div><div class="spark">✨</div></div>
 </template>
-<div class="toss-caption" id="tossCaption">點選左、中、右任一柱子來瞄準！</div>
+<div class="toss-caption" id="tossCaption">選柱單丟，或按「一次全丟」隨機選柱！</div>
 </div>
 <div class="toss-power">
 <label for="tossPower">投擲力道 <span id="tossPowerValue" aria-hidden="true">50%</span></label>
@@ -272,8 +272,8 @@ function update(){
   $("rings").textContent=rings;
   $("coins").textContent=coins;
   $("itemCount").textContent=backpack.length;
-  const cannotThrow=rings<=0||busy||!selectedPole;
-  $("throwBtn").disabled=cannotThrow;
+  const cannotThrow=rings<=0||busy;
+  $("throwBtn").disabled=cannotThrow||!selectedPole;
   $("throwAllBtn").disabled=cannotThrow;
   $("buyBtn").disabled=busy||coins<20;
   $("marketBtn").disabled=busy;
@@ -291,6 +291,14 @@ function rollRing(hitChance,missEffect){
   return {effect:"hit",rewards:[first,second]};
 }
 
+function findTossImpact(outcomes,target){
+  const matchesTarget=outcome=>!target||outcome.target===target;
+  const hitIndex=outcomes.findIndex(outcome=>outcome.effect==="hit"&&matchesTarget(outcome));
+  if(hitIndex>=0)return {effect:"hit",index:hitIndex};
+  const missIndex=outcomes.findIndex(outcome=>outcome.effect==="miss"&&matchesTarget(outcome));
+  return missIndex>=0?{effect:"miss",index:missIndex}:null;
+}
+
 function showTossResult(outcomes,all){
   const rewards=outcomes.flatMap(outcome=>outcome.rewards);
   backpack=backpack.concat(rewards);
@@ -301,7 +309,11 @@ function showTossResult(outcomes,all){
     const catBlocks=outcomes.filter(outcome=>outcome.effect==="cat-block").length;
     const miracles=outcomes.filter(outcome=>outcome.rewards.length===2).length;
     caption.textContent=`🎯 一次全丟 ${outcomes.length} 個圈圈！`;
-    notice.textContent=`套中 ${hits} 個圈圈，獲得 ${rewards.length} 件獎品。`;
+    const targets=poleButtons.map(button=>{
+      const count=outcomes.filter(outcome=>outcome.target===button).length;
+      return `${button.textContent.trim()} ${count} 個`;
+    });
+    notice.textContent=`套中 ${hits} 個圈圈，獲得 ${rewards.length} 件獎品。各柱投擲數為${targets.join("、")}。`;
     if(catBlocks)notice.textContent+=` 🐱 ${catBlocks} 個被貓拍飛。`;
     if(miracles)notice.textContent+=` ✨ 奇蹟一擊 ${miracles} 次！`;
     return;
@@ -330,59 +342,67 @@ function showTossResult(outcomes,all){
 }
 
 function throwRing(all=false){
-  if(rings<=0||busy||!selectedPole)return;
-  const target=selectedPole;
-  const pole=target.querySelector(".pole");
-  const x=target.offsetLeft+(target.offsetWidth-target.parentElement.offsetWidth)/2;
+  if(rings<=0||busy||(!all&&!selectedPole))return;
+  const targetOffsets=new Map(poleButtons.map(button=>[
+    button,button.offsetLeft+(button.offsetWidth-button.parentElement.offsetWidth)/2
+  ]));
   const power=tossPower.valueAsNumber;
   const missEffect=power<minHitPower?"power-miss":power>maxHitPower?"overshoot":"miss";
   const hitChance=missEffect==="miss"?0.10:0.05;
   const count=all?rings:1;
-  const outcomes=Array.from({length:count},()=>rollRing(hitChance,missEffect));
+  const outcomes=Array.from({length:count},()=>{
+    const target=all?poleButtons[Math.floor(Math.random()*poleButtons.length)]:selectedPole;
+    return {target,...rollRing(hitChance,missEffect)};
+  });
   const flightMs=1500-power*5;
   const impactMs=Math.round(flightMs*.8);
   const launchInterval=Math.min(55,240/Math.max(1,count-1));
+  const launchDelay=index=>Math.round(index*launchInterval);
+  const excessPower=power-maxHitPower;
+  const overshootDrift=18+excessPower*.2;
 
   rings-=count;
   busy=true;
   update();
   const stage=$("tossStage");
-  stage.style.setProperty("--target-x",x+"px");
-  stage.style.setProperty("--x1",x*.28+"px");
-  stage.style.setProperty("--x2",x*.58+"px");
-  stage.style.setProperty("--x3",x*.82+"px");
   stage.style.setProperty("--flight-duration",flightMs+"ms");
   stage.style.setProperty("--flight-lift",(power-50)*.34+"px");
   stage.style.setProperty("--impact-delay",impactMs+"ms");
   stage.style.setProperty("--spark-delay",Math.round(flightMs*.576)+"ms");
-  stage.style.setProperty("--miss-end",(missEffect==="miss"?x+(x<0?-22:22):x)+"px");
   if(missEffect==="power-miss"){
     stage.style.setProperty("--power-peak",-(50+power)+"px");
     stage.style.setProperty("--power-end","-18px");
   }else if(missEffect==="overshoot"){
-    const excessPower=power-maxHitPower;
-    const drift=18+excessPower*.2;
     stage.style.setProperty("--overshoot-peak",-(156+excessPower*.2)+"px");
-    stage.style.setProperty("--overshoot-x",(x+(x<0?-drift:drift))+"px");
     stage.style.setProperty("--power-end","-112px");
   }
 
-  const firstHit=outcomes.findIndex(outcome=>outcome.effect==="hit");
-  const firstBounce=outcomes.findIndex(outcome=>outcome.effect==="miss");
-  const poleEffect=firstHit>=0?"hit":firstBounce>=0?"miss":null;
-  if(poleEffect){
-    const impactIndex=firstHit>=0?firstHit:firstBounce;
-    stage.style.setProperty("--pole-impact-delay",(impactMs+Math.round(impactIndex*launchInterval))+"ms");
-    pole.classList.add("aimed");
+  const stageImpact=findTossImpact(outcomes);
+  if(stageImpact)stage.style.setProperty("--pole-impact-delay",(impactMs+launchDelay(stageImpact.index))+"ms");
+  const affectedPoles=[];
+  for(const button of poleButtons){
+    const impact=findTossImpact(outcomes,button);
+    if(!impact)continue;
+    const pole=button.querySelector(".pole");
+    pole.style.setProperty("--pole-impact-delay",(impactMs+launchDelay(impact.index))+"ms");
+    pole.classList.add("pole-"+impact.effect);
+    affectedPoles.push(pole);
   }
 
   const flights=$("tossFlights");
   const template=$("tossFlightTemplate");
   const animationGroup=document.createDocumentFragment();
   let settleMs=0;
-  outcomes.forEach(({effect,rewards},index)=>{
+  outcomes.forEach(({target,effect,rewards},index)=>{
     const flight=template.content.firstElementChild.cloneNode(true);
-    const delay=Math.round(index*launchInterval);
+    const x=targetOffsets.get(target);
+    const delay=launchDelay(index);
+    flight.style.setProperty("--target-x",x+"px");
+    flight.style.setProperty("--x1",x*.28+"px");
+    flight.style.setProperty("--x2",x*.58+"px");
+    flight.style.setProperty("--x3",x*.82+"px");
+    flight.style.setProperty("--miss-end",(effect==="miss"?x+(x<0?-22:22):x)+"px");
+    if(effect==="overshoot")flight.style.setProperty("--overshoot-x",(x+(x<0?-overshootDrift:overshootDrift))+"px");
     flight.style.setProperty("--launch-delay",delay+"ms");
     flight.classList.add(effect);
     if(rewards.length===2)flight.classList.add("miracle");
@@ -391,18 +411,17 @@ function throwRing(all=false){
     settleMs=Math.max(settleMs,delay+flightMs+(powerMiss?280:250));
   });
 
-  const targetName=target.textContent.trim();
-  $("tossCaption").textContent=all?`瞄準${targetName}！${count} 個圈圈飛出去啦！`:`瞄準${targetName}！圈圈飛出去啦！`;
+  $("tossCaption").textContent=all?`隨機選柱！${count} 個圈圈飛出去啦！`:`瞄準${selectedPole.textContent.trim()}！圈圈飛出去啦！`;
   $("notice").textContent="🎯 圈圈正在飛向獎品架……";
 
   requestAnimationFrame(()=>{
     stage.classList.add("throwing");
-    if(poleEffect)stage.classList.add(poleEffect);
+    if(stageImpact)stage.classList.add(stageImpact.effect);
     flights.replaceChildren(animationGroup);
     setTimeout(()=>{
       flights.replaceChildren();
       stage.classList.remove("throwing","hit","miss");
-      pole.classList.remove("aimed");
+      affectedPoles.forEach(pole=>pole.classList.remove("pole-hit","pole-miss"));
       showTossResult(outcomes,all);
       busy=false;
       update();
