@@ -3,19 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>賺錢工具</title>
+<title>21 點撲克大戰</title>
 <style>
 *{box-sizing:border-box}
-body{display:grid;min-height:100vh;place-items:center;margin:0;padding:20px;background:#fff4dc;color:#713b20;font:1rem/1.6 "Noto Sans TC",system-ui,sans-serif;text-align:center}
-p{margin:0;font-weight:700}
+body{margin:0;background:#fff4dc;color:#392820;font:1rem/1.5 "Noto Sans TC",system-ui,sans-serif}
+main{width:min(100%,640px);margin:auto;padding:clamp(12px,4vw,24px)}
+h1{font-size:clamp(1.25rem,4.5vw,1.65rem);color:#942f26;margin:0 0 4px}
+.rules{font-size:.86rem;margin:0 0 12px}
+.table{display:grid;gap:11px;background:#396044;border:2px solid #2c4c36;border-radius:13px;padding:12px;color:#fff8e9}
+.hand h2{font-size:.94rem;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 5px}
+.score{font-size:.82rem;color:#ffdf91}
+.cards{display:flex;flex-wrap:wrap;gap:5px;min-height:43px}
+.card{display:grid;grid-template-rows:1fr 1fr;place-items:center;width:clamp(29px,9vw,37px);height:43px;border-radius:6px;border:1px solid #dbc48f;background:#fffaf0;color:#352820;font-weight:900;line-height:1;padding:4px 0}
+.card.red{color:#b02732}
+.card.back{place-content:center;background:repeating-linear-gradient(45deg,#973b38 0 5px,#ac4c46 5px 10px);color:#fff6db;border-color:#f2d697}
+.status{min-height:2.8em;margin:10px 0 6px;font-size:.94rem;font-weight:700}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:.93rem;font-weight:800;border:0;border-radius:9px;background:#982f24;color:#fffaf0;padding:8px 12px;min-height:42px;cursor:pointer}
+button.secondary{background:#f4bd4f;color:#452e18}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible{outline:2px solid #392820;outline-offset:2px}
 </style>
 </head>
 <body>
-<p>賺錢工具準備中。</p>
-<!--
-在這裡放入自己的遊戲工具。
-完成一次任務後可呼叫 window.parent.addGameCoins(10) 發放 10 元遊戲幣。
-參數為正整數。成功時傳回 true，其他情況傳回 false。
--->
+<main id="twentyOne">
+<h1>21 點撲克大戰</h1>
+<p class="rules">點數越接近 21 越好，超過 21 就爆牌。A 算 1 點，J、Q、K 算 10 點。每勝一局可得 10 元遊戲幣。</p>
+<div class="table">
+<section class="hand" aria-labelledby="dealerTitle">
+<h2><span id="dealerTitle">莊家</span><span class="score" id="dealerScore">—</span></h2>
+<div class="cards" id="dealerCards"></div>
+</section>
+<section class="hand" aria-labelledby="playerTitle">
+<h2><span id="playerTitle">你的手牌</span><span class="score" id="playerScore">—</span></h2>
+<div class="cards" id="playerCards"></div>
+</section>
+</div>
+<p class="status" id="roundStatus" role="status">按「發牌」開始挑戰。</p>
+<div class="actions">
+<button id="dealBtn" type="button">發牌</button>
+<button id="hitBtn" class="secondary" type="button" disabled>要牌</button>
+<button id="standBtn" class="secondary" type="button" disabled>停牌</button>
+</div>
+</main>
+<script>
+const ranks=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+const suits=[
+  {symbol:"♠",name:"黑桃",red:false},
+  {symbol:"♥",name:"紅心",red:true},
+  {symbol:"♦",name:"方塊",red:true},
+  {symbol:"♣",name:"梅花",red:false}
+];
+const winReward=10;
+const byId=id=>document.getElementById(id);
+const dealBtn=byId("dealBtn");
+const hitBtn=byId("hitBtn");
+const standBtn=byId("standBtn");
+let deck=[],playerHand=[],dealerHand=[],playing=false;
+
+function shuffledDeck(){
+  const cards=suits.flatMap(suit=>ranks.map((rank,i)=>({rank,suit,value:Math.min(i+1,10)})));
+  for(let i=cards.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [cards[i],cards[j]]=[cards[j],cards[i]];
+  }
+  return cards;
+}
+
+function points(hand){
+  return hand.reduce((total,card)=>total+card.value,0);
+}
+
+function showHand(id,hand,hideFirst=false){
+  const cards=hand.map((card,i)=>{
+    const tile=document.createElement("span");
+    tile.className="card";
+    tile.setAttribute("role","img");
+    if(hideFirst&&i===0){
+      tile.classList.add("back");
+      tile.setAttribute("aria-label","蓋牌");
+      tile.textContent="?";
+      return tile;
+    }
+    if(card.suit.red)tile.classList.add("red");
+    tile.setAttribute("aria-label",card.suit.name+card.rank);
+    const rank=document.createElement("span");
+    rank.textContent=card.rank;
+    const suit=document.createElement("span");
+    suit.textContent=card.suit.symbol;
+    tile.append(rank,suit);
+    return tile;
+  });
+  byId(id).replaceChildren(...cards);
+}
+
+function render(){
+  showHand("dealerCards",dealerHand,playing);
+  showHand("playerCards",playerHand);
+  byId("dealerScore").textContent=playing?"第一張蓋牌":points(dealerHand)+" 點";
+  byId("playerScore").textContent=points(playerHand)+" 點";
+  dealBtn.disabled=playing;
+  hitBtn.disabled=!playing;
+  standBtn.disabled=!playing;
+}
+
+function deal(){
+  if(playing)return;
+  deck=shuffledDeck();
+  playerHand=[deck.pop()];
+  dealerHand=[deck.pop()];
+  playerHand.push(deck.pop());
+  dealerHand.push(deck.pop());
+  playing=true;
+  byId("roundStatus").textContent="你可以要牌，或停牌讓莊家行動。";
+  render();
+}
+
+function finishRound(){
+  playing=false;
+  const playerScore=points(playerHand);
+  const dealerScore=points(dealerHand);
+  let message;
+  if(playerScore>21){
+    message="爆牌了！你的點數超過 21 點。";
+  }else if(dealerScore>21||playerScore>dealerScore){
+    const credited=window.frameElement&&typeof window.parent.addGameCoins==="function"&&window.parent.addGameCoins(winReward);
+    const result=dealerScore>21?"莊家爆牌，你贏了！":`你以 ${playerScore} 點擊敗莊家的 ${dealerScore} 點！`;
+    message=credited?`${result} 獲得 ${winReward} 元遊戲幣。`:result;
+  }else if(playerScore===dealerScore){
+    message=`雙方都是 ${playerScore} 點，平手！`;
+  }else{
+    message=`莊家以 ${dealerScore} 點勝出。你拿到 ${playerScore} 點。`;
+  }
+  byId("roundStatus").textContent=message;
+  dealBtn.textContent="再玩一局";
+  render();
+}
+
+function stand(){
+  if(!playing)return;
+  while(points(dealerHand)<17)dealerHand.push(deck.pop());
+  finishRound();
+}
+
+function hit(){
+  if(!playing)return;
+  const card=deck.pop();
+  playerHand.push(card);
+  const total=points(playerHand);
+  if(total>21){
+    finishRound();
+  }else if(total===21){
+    stand();
+  }else{
+    byId("roundStatus").textContent=`你抽到了 ${card.suit.name}${card.rank}。要繼續要牌嗎？`;
+    render();
+  }
+}
+
+dealBtn.addEventListener("click",deal);
+hitBtn.addEventListener("click",hit);
+standBtn.addEventListener("click",stand);
+
+// Fit the game panel when it is embedded in the ring toss page.
+const frame=window.frameElement;
+if(frame&&typeof ResizeObserver==="function"){
+  const panel=byId("twentyOne");
+  const fitFrame=()=>{frame.style.height=Math.ceil(panel.getBoundingClientRect().height+4)+"px";};
+  new ResizeObserver(fitFrame).observe(panel);
+  fitFrame();
+}
+</script>
 </body>
 </html>
