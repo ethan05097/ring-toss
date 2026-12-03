@@ -172,10 +172,15 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .leaderboard-table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
 .leaderboard-table th,.leaderboard-table td{padding:11px 8px;border-bottom:1px solid #ead7ad}
 .leaderboard-table th{color:#87412b}
-.leaderboard-table th:first-child{width:4.4rem}
-.leaderboard-table th:last-child{width:7rem}
-.leaderboard-table th:last-child,.leaderboard-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.leaderboard-table th:first-child{width:3.5rem}
+.leaderboard-table th:nth-child(n+3){width:17%}
+.leaderboard-table th:nth-child(n+3),.leaderboard-table td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 .leaderboard-table td{overflow-wrap:anywhere}
+@media(max-width:500px){
+  .leaderboard-table th,.leaderboard-table td{padding:8px 4px;font-size:.82rem}
+  .leaderboard-table th:first-child{width:2.4rem}
+  .leaderboard-table th:nth-child(n+3){width:20%}
+}
 .money-tool-frame{display:block;width:100%;min-height:300px;border:2px solid #ecd19a;border-radius:16px;background:#fff4dc}
 .money-tool-balance{margin:0 0 14px;color:#71321f;font-weight:800}
 footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
@@ -244,7 +249,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <h3>選擇要出售的獎品</h3><div id="marketList"></div><div class="notice" id="marketNotice" aria-live="polite">把獎品賣掉，換一些零用錢吧！</div>
 <div class="actions"><button class="green" onclick="backToGame()">回到遊戲</button><button class="light" onclick="endGame()">結束冒險、回家</button></div></section>
 <section id="result" class="panel center hidden"><div style="font-size:4rem">🎉</div><h2>夜市冒險結束！</h2><p id="resultName"></p>
-<div class="result-big">💰 <strong id="finalCoins">0</strong> 元</div><p>背包裡還有 <strong id="finalCount">0</strong> 件戰利品</p><p>本局總資產 <strong id="finalScore">0</strong> 元</p>
+<div class="result-big">💰 離開時剩 <strong id="finalCoins">0</strong> 元</div><p>本局賺到 <strong id="finalEarnedCoins">0</strong> 元</p><p>背包裡還有 <strong id="finalCount">0</strong> 件戰利品</p><p>本局總資產 <strong id="finalScore">0</strong> 元</p>
 <div class="subpanel" style="text-align:left"><h3>🎒 最終背包</h3><div id="finalInventory" class="inventory"></div><p id="finalBest" class="muted"></p></div>
 <div class="actions"><button class="primary" onclick="location.reload()">再玩一次</button><button class="light" onclick="openLeaderboard()">🏆 排行榜</button></div></section>
 <section id="leaderboard" class="panel hidden" aria-labelledby="leaderboardTitle">
@@ -252,9 +257,10 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <p class="muted">此瀏覽器的前 10 名。分數為結算時的遊戲幣與背包獎品收購價合計。</p>
 <p id="leaderboardEmpty">目前還沒有完成的遊戲紀錄。</p>
 <table class="leaderboard-table hidden" id="leaderboardTable">
-<thead><tr><th scope="col">排名</th><th scope="col">挑戰者</th><th scope="col">總資產</th></tr></thead>
+<thead><tr><th scope="col">排名</th><th scope="col">挑戰者</th><th scope="col">離開時餘額</th><th scope="col">本局賺到</th><th scope="col">總資產</th></tr></thead>
 <tbody id="leaderboardRows"></tbody>
 </table>
+<p id="leaderboardLegacy" class="muted hidden">「—」表示當時沒有記錄這項金額。</p>
 <div class="actions"><button class="light" onclick="closeLeaderboard()">返回</button></div>
 </section>
 <section id="moneyTool" class="panel hidden" aria-labelledby="moneyToolTitle">
@@ -270,6 +276,7 @@ const prices={"大隻卡比獸娃娃":25,"塑膠水槍":15,"小包洋芋片":5};
 const icons={"大隻卡比獸娃娃":"🧸","塑膠水槍":"🔫","小包洋芋片":"🥔"};
 const prizes=["大隻卡比獸娃娃","塑膠水槍","小包洋芋片"];
 let player="",coins=50,rings=5,backpack=[],busy=false,selectedPole=null;
+let earnedCoins=0;
 let currentScreen="start";
 let leaderboardReturn="start";
 const leaderboardKey="ring-toss-leaderboard-v1";
@@ -488,9 +495,15 @@ function openMoneyTool(){
   if(!frame.hasAttribute("src"))frame.setAttribute("src","./money-tool.html?v=21-point");
 }
 
-function addGameCoins(amount){
-  if(currentScreen!=="moneyTool"||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(coins+amount))return false;
+function creditCoins(amount){
+  if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(coins+amount)||!Number.isSafeInteger(earnedCoins+amount))return false;
   coins+=amount;
+  earnedCoins+=amount;
+  return true;
+}
+
+function addGameCoins(amount){
+  if(currentScreen!=="moneyTool"||!creditCoins(amount))return false;
   $("moneyToolCoins").textContent=coins;
   $("moneyToolNotice").textContent=`💰 獲得 ${amount} 元遊戲幣！`;
   return true;
@@ -508,7 +521,7 @@ function loadLeaderboard(){
 }
 
 function recordScore(score){
-  leaderboard.push({name:player,score});
+  leaderboard.push({name:player,score,exitCoins:coins,earnedCoins});
   leaderboard.sort((a,b)=>b.score-a.score);
   leaderboard=leaderboard.slice(0,10);
   try{
@@ -518,13 +531,18 @@ function recordScore(score){
   }
 }
 
+function hasRecordedCoins(amount){return Number.isSafeInteger(amount)&&amount>=0}
+
+function formatLeaderboardCoins(amount){return hasRecordedCoins(amount)?`${amount} 元`:"—"}
+
 function openLeaderboard(){
   if(currentScreen!=="start"&&currentScreen!=="result")return;
   leaderboardReturn=currentScreen;
   const rows=document.createDocumentFragment();
-  leaderboard.forEach(({name,score},index)=>{
+  leaderboard.forEach(({name,score,exitCoins,earnedCoins},index)=>{
     const row=document.createElement("tr");
-    for(const value of [index+1,name,`${score} 元`]){
+    const values=[index+1,name,formatLeaderboardCoins(exitCoins),formatLeaderboardCoins(earnedCoins),formatLeaderboardCoins(score)];
+    for(const value of values){
       const cell=document.createElement("td");
       cell.textContent=value;
       row.append(cell);
@@ -534,6 +552,8 @@ function openLeaderboard(){
   $("leaderboardRows").replaceChildren(rows);
   $("leaderboardEmpty").classList.toggle("hidden",leaderboard.length>0);
   $("leaderboardTable").classList.toggle("hidden",leaderboard.length===0);
+  const hasOlderEntries=leaderboard.some(entry=>!hasRecordedCoins(entry.exitCoins)||!hasRecordedCoins(entry.earnedCoins));
+  $("leaderboardLegacy").classList.toggle("hidden",!hasOlderEntries);
   show("leaderboard");
 }
 
@@ -541,12 +561,24 @@ function closeLeaderboard(){show(leaderboardReturn)}
 
 function goMarket(){if(busy)return;renderMarket();show("market")}
 function renderMarket(){$("marketCoins").textContent=coins;$("marketCount").textContent=backpack.length;const best=backpack.reduce((a,b)=>prices[b]>prices[a]?b:a,"");$("bestItem").textContent=best?`${best}（${prices[best]}元）`:"尚無";$("marketList").innerHTML=backpack.length?backpack.map((item,i)=>`<div class="market-item"><span>${icons[item]} <strong>${item}</strong><br><small class="muted">收購價：${prices[item]} 元</small></span><button class="green" onclick="sellItem(${i})">賣出</button></div>`).join(""):'<p class="muted">背包是空的，還沒有可以出售的獎品。</p>'}
-function sellItem(i){const item=backpack[i];if(!item)return;const earned=prices[item];backpack.splice(i,1);coins+=earned;$("marketNotice").textContent=`老闆說：「${item} 我收了！給你 ${earned} 元！」`;renderMarket()}
+function sellItem(i){
+  const item=backpack[i];
+  if(!item)return;
+  const earned=prices[item];
+  if(!creditCoins(earned)){
+    $("marketNotice").textContent="目前已無法再增加遊戲幣，獎品仍在背包。";
+    return;
+  }
+  backpack.splice(i,1);
+  $("marketNotice").textContent=`老闆說：「${item} 我收了！給你 ${earned} 元！」`;
+  renderMarket();
+}
 function backToGame(){show("game");update()}
 function endGame(){
   if(busy||(currentScreen!=="game"&&currentScreen!=="market"))return;
   const score=coins+backpack.reduce((value,prize)=>value+prices[prize],0);
   $("finalScore").textContent=score;
+  $("finalEarnedCoins").textContent=earnedCoins;
   recordScore(score);
   $("resultName").textContent=`${player} 的夜市冒險結束！`;$("finalCoins").textContent=coins;$("finalCount").textContent=backpack.length;$("finalInventory").innerHTML=backpack.length?backpack.map(x=>`<span class="tag">${icons[x]} ${x}</span>`).join(""):'<span class="muted">沒有留下戰利品</span>';const best=backpack.reduce((a,b)=>prices[b]>prices[a]?b:a,"");$("finalBest").textContent=best?`🏆 最貴的戰利品：${best}，價值 ${prices[best]} 元。`:"這次沒有獲得可估價的獎品。";show("result")}
 $("playerName").addEventListener("keydown",e=>{if(e.key==="Enter")startGame()});
