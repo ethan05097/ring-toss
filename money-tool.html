@@ -21,12 +21,17 @@ h1{font-size:clamp(1.25rem,4.5vw,1.65rem);color:#942f26;margin:0}
 .card{display:grid;grid-template-rows:1fr 1fr;place-items:center;border-radius:6px;border:1px solid #dbc48f;background:#fffaf0;color:#352820;font-weight:900;line-height:1;padding:4px 0}
 .card.red{color:#b02732}
 .card.back{place-content:center;background:repeating-linear-gradient(45deg,#973b38 0 5px,#ac4c46 5px 10px);color:#fff6db;border-color:#f2d697}
-.card-flip{position:relative;perspective:240px}
-.card-flip-inner{position:absolute;inset:0;transform-style:preserve-3d;animation:dealerCardFlip .48s ease-in-out both}
+.card-flip{position:relative;perspective:240px;--card-delay:0ms;--flip-delay:0ms}
+.card-arriving{--flip-delay:var(--deal-duration);animation:cardDeal var(--deal-duration) ease-out var(--card-delay) both}
+.card-flip-inner{position:absolute;inset:0;transform-style:preserve-3d;animation:cardTurn var(--flip-duration) ease-in-out calc(var(--card-delay) + var(--flip-delay)) both}
 .card-flip-inner .card{position:absolute;inset:0;backface-visibility:hidden}
 .card-flip-inner .card:last-child{transform:rotateY(180deg);box-shadow:0 0 7px #f4bd4f}
-@keyframes dealerCardFlip{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
-@media(prefers-reduced-motion:reduce){.card-flip-inner{animation:none;transform:rotateY(180deg)}}
+@keyframes cardDeal{from{opacity:0;transform:translate(22px,-14px) rotate(13deg) scale(.85)}to{opacity:1;transform:none}}
+@keyframes cardTurn{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+@media(prefers-reduced-motion:reduce){
+  .card-arriving{animation:none}
+  .card-flip-inner{animation:none;transform:rotateY(180deg)}
+}
 .status{min-height:2.8em;margin:10px 0 6px;font-size:.94rem;font-weight:700}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 button{font:inherit;font-size:.93rem;font-weight:800;border:0;border-radius:9px;background:#982f24;color:#fffaf0;padding:8px 12px;min-height:42px;cursor:pointer}
@@ -75,7 +80,13 @@ const hitBtn=byId("hitBtn");
 const standBtn=byId("standBtn");
 let deck=[],playerHand=[],dealerHand=[],playing=false;
 let challengeScore=100;
-let revealTimer=null;
+let pendingAnimation=null;
+const dealMs=180;
+const flipMs=360;
+const dealGapMs=110;
+const panel=byId("twentyOne");
+panel.style.setProperty("--deal-duration",dealMs+"ms");
+panel.style.setProperty("--flip-duration",flipMs+"ms");
 
 function shuffledDeck(){
   const cards=suits.flatMap(suit=>ranks.map((rank,i)=>({rank,suit,value:Math.min(i+1,10)})));
@@ -110,63 +121,102 @@ function createCard(card){
   return tile;
 }
 
-function createCardFlip(card){
+function createAnimatedCard(card,dealing,delay=0){
   const frame=document.createElement("span");
   frame.className="card-flip";
   frame.setAttribute("aria-hidden","true");
+  frame.style.setProperty("--card-delay",delay+"ms");
+  if(dealing)frame.classList.add("card-arriving");
+  if(!card){
+    frame.append(createCard(null));
+    return frame;
+  }
   const inner=document.createElement("span");
   inner.className="card-flip-inner";
   inner.append(createCard(null),createCard(card));
-  inner.addEventListener("animationend",settlePendingRound,{once:true});
   frame.append(inner);
   return frame;
 }
 
-function showHand(id,hand,firstCard){
-  const cards=hand.map((card,i)=>{
-    if(i===0&&firstCard==="flipping")return createCardFlip(card);
-    return createCard(i===0&&firstCard==="hidden"?null:card);
+function showHand(id,hand,dealDelays,hideFirst=false,flipFirst=false){
+  const cards=hand.map((card,index)=>{
+    const visibleCard=hideFirst&&index===0?null:card;
+    const delay=dealDelays[index];
+    if(delay!==undefined)return createAnimatedCard(visibleCard,true,delay);
+    if(flipFirst&&index===0)return createAnimatedCard(card,false);
+    return createCard(visibleCard);
   });
   byId(id).replaceChildren(...cards);
 }
 
-function render(flipping=false){
-  const revealing=revealTimer!==null;
-  showHand("dealerCards",dealerHand,playing?"hidden":flipping?"flipping":"visible");
-  showHand("playerCards",playerHand);
-  byId("dealerScore").textContent=playing?"第一張蓋牌":revealing?"開牌中…":points(dealerHand)+" 點";
-  byId("playerScore").textContent=points(playerHand)+" 點";
+function render({playerDeals=[],dealerDeals=[],flipDealer=false}={}){
+  const animating=pendingAnimation!==null;
+  showHand("dealerCards",dealerHand,dealerDeals,playing,flipDealer);
+  showHand("playerCards",playerHand,playerDeals);
+  byId("dealerScore").textContent=playing?"第一張蓋牌":flipDealer?"開牌中…":points(dealerHand)+" 點";
+  byId("playerScore").textContent=playerDeals.length?"發牌中…":points(playerHand)+" 點";
   byId("challengeScore").textContent=challengeScore;
-  dealBtn.disabled=playing||revealing||challengeScore===0;
-  hitBtn.disabled=!playing;
-  standBtn.disabled=!playing;
+  dealBtn.disabled=playing||animating||challengeScore===0;
+  hitBtn.disabled=!playing||animating;
+  standBtn.disabled=!playing||animating;
+}
+
+function showAnimation(status,cards,duration,complete){
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    complete();
+    return;
+  }
+  const animation={complete};
+  animation.timer=setTimeout(()=>{
+    if(pendingAnimation===animation)completeAnimation();
+  },duration+40);
+  pendingAnimation=animation;
+  byId("roundStatus").textContent=status;
+  render(cards);
+}
+
+function completeAnimation(){
+  const animation=pendingAnimation;
+  if(!animation)return;
+  pendingAnimation=null;
+  clearTimeout(animation.timer);
+  animation.complete();
+}
+
+function settlePendingRound(){
+  while(pendingAnimation)completeAnimation();
 }
 
 function deal(){
-  if(playing||revealTimer!==null||challengeScore===0)return;
+  if(playing||pendingAnimation||challengeScore===0)return;
   deck=shuffledDeck();
   playerHand=[deck.pop()];
   dealerHand=[deck.pop()];
   playerHand.push(deck.pop());
   dealerHand.push(deck.pop());
   playing=true;
-  byId("roundStatus").textContent="你可以要牌，或停牌讓莊家行動。";
-  render();
+  const playerDeals=[0,2*dealGapMs];
+  const dealerDeals=[dealGapMs,3*dealGapMs];
+  showAnimation("正在發牌…",{playerDeals,dealerDeals},3*dealGapMs+dealMs+flipMs,()=>{
+    byId("roundStatus").textContent="你可以要牌，或停牌讓莊家行動。";
+    render();
+  });
 }
 
-function finishRound(){
+function finishRound(firstDealerDraw=dealerHand.length){
   if(!playing)return;
   playing=false;
-  const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  byId("roundStatus").textContent="莊家開牌中…";
-  revealTimer=setTimeout(settlePendingRound,reducedMotion?0:600);
-  render(!reducedMotion);
+  const dealerDeals=[];
+  let duration=flipMs;
+  for(let index=firstDealerDraw;index<dealerHand.length;index++){
+    const delay=flipMs+(index-firstDealerDraw)*dealGapMs;
+    dealerDeals[index]=delay;
+    duration=delay+dealMs+flipMs;
+  }
+  showAnimation("莊家開牌中…",{dealerDeals,flipDealer:true},duration,completeRound);
 }
 
-function settlePendingRound(){
-  if(revealTimer===null)return;
-  clearTimeout(revealTimer);
-  revealTimer=null;
+function completeRound(){
   const playerScore=points(playerHand);
   const dealerScore=points(dealerHand);
   const playerBusted=playerScore>21;
@@ -190,24 +240,29 @@ function settlePendingRound(){
 }
 
 function stand(){
-  if(!playing)return;
+  if(!playing||pendingAnimation)return;
+  const firstDealerDraw=dealerHand.length;
   while(points(dealerHand)<17)dealerHand.push(deck.pop());
-  finishRound();
+  finishRound(firstDealerDraw);
 }
 
 function hit(){
-  if(!playing)return;
+  if(!playing||pendingAnimation)return;
   const card=deck.pop();
   playerHand.push(card);
   const total=points(playerHand);
-  if(total>21){
-    finishRound();
-  }else if(total===21){
-    stand();
-  }else{
-    byId("roundStatus").textContent=`你抽到了 ${card.suit.name}${card.rank}。要繼續要牌嗎？`;
-    render();
-  }
+  const playerDeals=[];
+  playerDeals[playerHand.length-1]=0;
+  showAnimation("正在發牌…",{playerDeals},dealMs+flipMs,()=>{
+    if(total>21){
+      finishRound();
+    }else if(total===21){
+      stand();
+    }else{
+      byId("roundStatus").textContent=`你抽到了 ${card.suit.name}${card.rank}。要繼續要牌嗎？`;
+      render();
+    }
+  });
 }
 
 dealBtn.addEventListener("click",deal);
@@ -217,7 +272,6 @@ standBtn.addEventListener("click",stand);
 // Fit the game panel when it is embedded in the ring toss page.
 const frame=window.frameElement;
 if(frame&&typeof ResizeObserver==="function"){
-  const panel=byId("twentyOne");
   const fitFrame=()=>{frame.style.height=Math.ceil(panel.getBoundingClientRect().height+4)+"px";};
   new ResizeObserver(fitFrame).observe(panel);
   fitFrame();
