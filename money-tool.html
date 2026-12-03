@@ -17,9 +17,16 @@ h1{font-size:clamp(1.25rem,4.5vw,1.65rem);color:#942f26;margin:0}
 .hand h2{font-size:.94rem;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 5px}
 .score{font-size:.82rem;color:#ffdf91}
 .cards{display:flex;flex-wrap:wrap;gap:5px;min-height:43px}
-.card{display:grid;grid-template-rows:1fr 1fr;place-items:center;width:clamp(29px,9vw,37px);height:43px;border-radius:6px;border:1px solid #dbc48f;background:#fffaf0;color:#352820;font-weight:900;line-height:1;padding:4px 0}
+.card,.card-flip{width:clamp(29px,9vw,37px);height:43px}
+.card{display:grid;grid-template-rows:1fr 1fr;place-items:center;border-radius:6px;border:1px solid #dbc48f;background:#fffaf0;color:#352820;font-weight:900;line-height:1;padding:4px 0}
 .card.red{color:#b02732}
 .card.back{place-content:center;background:repeating-linear-gradient(45deg,#973b38 0 5px,#ac4c46 5px 10px);color:#fff6db;border-color:#f2d697}
+.card-flip{position:relative;perspective:240px}
+.card-flip-inner{position:absolute;inset:0;transform-style:preserve-3d;animation:dealerCardFlip .48s ease-in-out both}
+.card-flip-inner .card{position:absolute;inset:0;backface-visibility:hidden}
+.card-flip-inner .card:last-child{transform:rotateY(180deg);box-shadow:0 0 7px #f4bd4f}
+@keyframes dealerCardFlip{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+@media(prefers-reduced-motion:reduce){.card-flip-inner{animation:none;transform:rotateY(180deg)}}
 .status{min-height:2.8em;margin:10px 0 6px;font-size:.94rem;font-weight:700}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 button{font:inherit;font-size:.93rem;font-weight:800;border:0;border-radius:9px;background:#982f24;color:#fffaf0;padding:8px 12px;min-height:42px;cursor:pointer}
@@ -68,6 +75,7 @@ const hitBtn=byId("hitBtn");
 const standBtn=byId("standBtn");
 let deck=[],playerHand=[],dealerHand=[],playing=false;
 let challengeScore=100;
+let revealTimer=null;
 
 function shuffledDeck(){
   const cards=suits.flatMap(suit=>ranks.map((rank,i)=>({rank,suit,value:Math.min(i+1,10)})));
@@ -82,42 +90,60 @@ function points(hand){
   return hand.reduce((total,card)=>total+card.value,0);
 }
 
-function showHand(id,hand,hideFirst=false){
-  const cards=hand.map((card,i)=>{
-    const tile=document.createElement("span");
-    tile.className="card";
-    tile.setAttribute("role","img");
-    if(hideFirst&&i===0){
-      tile.classList.add("back");
-      tile.setAttribute("aria-label","蓋牌");
-      tile.textContent="?";
-      return tile;
-    }
-    if(card.suit.red)tile.classList.add("red");
-    tile.setAttribute("aria-label",card.suit.name+card.rank);
-    const rank=document.createElement("span");
-    rank.textContent=card.rank;
-    const suit=document.createElement("span");
-    suit.textContent=card.suit.symbol;
-    tile.append(rank,suit);
+function createCard(card){
+  const tile=document.createElement("span");
+  tile.className="card";
+  tile.setAttribute("role","img");
+  if(!card){
+    tile.classList.add("back");
+    tile.setAttribute("aria-label","蓋牌");
+    tile.textContent="?";
     return tile;
+  }
+  if(card.suit.red)tile.classList.add("red");
+  tile.setAttribute("aria-label",card.suit.name+card.rank);
+  const rank=document.createElement("span");
+  rank.textContent=card.rank;
+  const suit=document.createElement("span");
+  suit.textContent=card.suit.symbol;
+  tile.append(rank,suit);
+  return tile;
+}
+
+function createCardFlip(card){
+  const frame=document.createElement("span");
+  frame.className="card-flip";
+  frame.setAttribute("aria-hidden","true");
+  const inner=document.createElement("span");
+  inner.className="card-flip-inner";
+  inner.append(createCard(null),createCard(card));
+  inner.addEventListener("animationend",settlePendingRound,{once:true});
+  frame.append(inner);
+  return frame;
+}
+
+function showHand(id,hand,firstCard){
+  const cards=hand.map((card,i)=>{
+    if(i===0&&firstCard==="flipping")return createCardFlip(card);
+    return createCard(i===0&&firstCard==="hidden"?null:card);
   });
   byId(id).replaceChildren(...cards);
 }
 
-function render(){
-  showHand("dealerCards",dealerHand,playing);
+function render(flipping=false){
+  const revealing=revealTimer!==null;
+  showHand("dealerCards",dealerHand,playing?"hidden":flipping?"flipping":"visible");
   showHand("playerCards",playerHand);
-  byId("dealerScore").textContent=playing?"第一張蓋牌":points(dealerHand)+" 點";
+  byId("dealerScore").textContent=playing?"第一張蓋牌":revealing?"開牌中…":points(dealerHand)+" 點";
   byId("playerScore").textContent=points(playerHand)+" 點";
   byId("challengeScore").textContent=challengeScore;
-  dealBtn.disabled=playing||challengeScore===0;
+  dealBtn.disabled=playing||revealing||challengeScore===0;
   hitBtn.disabled=!playing;
   standBtn.disabled=!playing;
 }
 
 function deal(){
-  if(playing||challengeScore===0)return;
+  if(playing||revealTimer!==null||challengeScore===0)return;
   deck=shuffledDeck();
   playerHand=[deck.pop()];
   dealerHand=[deck.pop()];
@@ -131,6 +157,16 @@ function deal(){
 function finishRound(){
   if(!playing)return;
   playing=false;
+  const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  byId("roundStatus").textContent="莊家開牌中…";
+  revealTimer=setTimeout(settlePendingRound,reducedMotion?0:600);
+  render(!reducedMotion);
+}
+
+function settlePendingRound(){
+  if(revealTimer===null)return;
+  clearTimeout(revealTimer);
+  revealTimer=null;
   const playerScore=points(playerHand);
   const dealerScore=points(dealerHand);
   const playerBusted=playerScore>21;
