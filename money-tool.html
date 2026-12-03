@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid #392820;outline-offset:2px}
 <h1>21 點撲克大戰</h1>
 <p class="challenge-score">挑戰分數 <strong id="challengeScore">100</strong></p>
 </div>
-<p class="rules">點數越接近 21 越好，超過 21 就爆牌。A 算 1 點，J、Q、K 算 10 點。每勝一局可得 10 元遊戲幣，輸一局扣 10 分挑戰分數。</p>
+<p class="rules">點數越接近 21 越好，超過 21 就爆牌。A 算 1 點，J、Q、K 算 10 點。每勝一局可得 10 元遊戲幣，輸一局扣 10 分挑戰分數，歸零時本局挑戰結束。</p>
 <div class="table">
 <section class="hand" aria-labelledby="dealerTitle">
 <h2><span id="dealerTitle">莊家</span><span class="score" id="dealerScore">—</span></h2>
@@ -111,13 +111,13 @@ function render(){
   byId("dealerScore").textContent=playing?"第一張蓋牌":points(dealerHand)+" 點";
   byId("playerScore").textContent=points(playerHand)+" 點";
   byId("challengeScore").textContent=challengeScore;
-  dealBtn.disabled=playing;
+  dealBtn.disabled=playing||challengeScore===0;
   hitBtn.disabled=!playing;
   standBtn.disabled=!playing;
 }
 
 function deal(){
-  if(playing)return;
+  if(playing||challengeScore===0)return;
   deck=shuffledDeck();
   playerHand=[deck.pop()];
   dealerHand=[deck.pop()];
@@ -137,7 +137,7 @@ function finishRound(){
   const playerLost=playerBusted||(dealerScore<=21&&playerScore<dealerScore);
   let message;
   if(playerLost){
-    challengeScore-=lossPenalty;
+    challengeScore=Math.max(0,challengeScore-lossPenalty);
     const result=playerBusted?"爆牌了！你的點數超過 21 點。":`莊家以 ${dealerScore} 點勝出。你拿到 ${playerScore} 點。`;
     message=`${result} 挑戰分數扣 ${lossPenalty} 分。`;
   }else if(playerScore===dealerScore){
@@ -147,8 +147,9 @@ function finishRound(){
     const result=dealerScore>21?"莊家爆牌，你贏了！":`你以 ${playerScore} 點擊敗莊家的 ${dealerScore} 點！`;
     message=credited?`${result} 獲得 ${winReward} 元遊戲幣。`:result;
   }
-  byId("roundStatus").textContent=message;
-  dealBtn.textContent="再玩一局";
+  const challengeEnded=challengeScore===0;
+  byId("roundStatus").textContent=challengeEnded?`${message} 分數歸零，本局 21 點挑戰結束。`:message;
+  dealBtn.textContent=challengeEnded?"挑戰結束":"再玩一局";
   render();
 }
 
