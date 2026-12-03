@@ -22,6 +22,25 @@ button:hover{filter:brightness(1.04);transform:translateY(-2px)}button:disabled{
 .primary{background:var(--red);color:white;box-shadow:0 4px 0 #8f2922}.gold{background:var(--gold);color:#513719;box-shadow:0 4px 0 #c18b2e}.green{background:var(--green);color:white;box-shadow:0 4px 0 #2c543d}.light{background:#f4e8ce;color:#61472e;border:1px solid #e3cfaa}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
 .game-stats{grid-template-columns:repeat(4,1fr)}
+.mode-picker{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:420px;margin:16px auto 0;padding:0;border:0}
+.mode-picker legend{margin:auto auto 7px;font-weight:800;color:#71321f}
+.mode-option{display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #ecd19a;border-radius:10px;background:#fff4dc;font-weight:800;cursor:pointer}
+.mode-option input{width:auto;margin:0;accent-color:#713a88}
+.mode-option:has(input:checked){border-color:#8b53a1;background:#f5eafe;color:#633081}
+.game-mode-label{margin:-8px 0 14px;color:#713b20;font-size:.9rem;font-weight:800}
+.stall-layout.with-owner{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,152px);gap:12px;align-items:stretch;margin:18px auto 4px;max-width:735px}
+.stall-layout.with-owner .toss-stage{width:100%;margin:0}
+.stall-owner{display:grid;justify-items:center;align-content:center;gap:8px;padding:10px;border:2px solid #803f52;border-radius:16px;background:#fff1d0;color:#622f30}
+.owner-portrait{position:relative;width:66px;height:70px}
+.owner-head{position:absolute;z-index:1;top:12px;left:14px;width:38px;height:36px;border:2px solid #713922;border-radius:12px 12px 16px 16px;background:radial-gradient(circle at 32% 53%,#542d25 0 2px,transparent 2.5px),radial-gradient(circle at 68% 53%,#542d25 0 2px,transparent 2.5px),#efb985}
+.owner-head:before{content:"";position:absolute;top:-9px;left:-5px;width:44px;height:15px;border:2px solid #724044;border-radius:13px 13px 5px 5px;background:#a64548;box-shadow:inset 0 -4px #e4a056}
+.owner-head:after{content:"";position:absolute;bottom:5px;left:11px;width:12px;height:6px;border-bottom:2px solid #8a462e;border-radius:50%}
+.owner-apron{position:absolute;left:5px;bottom:0;width:56px;height:31px;border:2px solid #542b51;border-radius:15px 15px 6px 6px;background:linear-gradient(90deg,#744c84 0 22%,#b470a5 22% 78%,#744c84 78%)}
+.owner-status{margin:0;font-size:.82rem;line-height:1.4}
+.stall-owner.owner-casting{background:#f8e8ff;border-color:#79418b}
+.toss-flight.owner-wind .flying-ring{filter:drop-shadow(0 0 7px #358d6e)}
+.toss-flight.owner-frost .flying-ring{filter:drop-shadow(0 0 8px #498fe6)}
+.toss-flight.owner-seal .flying-ring{filter:drop-shadow(0 0 8px #ae5290)}
 .stat.magic-stat{background:#f5eafe;border-color:#d8b4ef}
 .stat.magic-stat strong,.stat.magic-stat small{color:#663284}
 button.magic{background:#6c3b87;color:#fff;box-shadow:0 4px 0 #492960}
@@ -193,6 +212,11 @@ button.magic{background:#6c3b87;color:#fff;box-shadow:0 4px 0 #492960}
 .money-tool-frame{display:block;width:100%;min-height:300px;border:2px solid #ecd19a;border-radius:16px;background:#fff4dc}
 .money-tool-balance{margin:0 0 14px;color:#71321f;font-weight:800}
 footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
+@media(max-width:480px){
+  .stall-layout.with-owner{grid-template-columns:1fr}
+  .stall-owner{grid-template-columns:66px 1fr;justify-items:start;text-align:left;gap:2px 10px;padding:8px 12px}
+  .owner-portrait{grid-row:span 2}
+}
 @media(max-width:650px){.stats{gap:7px}.game-stats{grid-template-columns:repeat(2,1fr)}.magic-card-item{align-items:flex-start;flex-wrap:wrap}.stat{padding:9px 5px}.stat strong{font-size:1.25rem}.two-col{grid-template-columns:1fr}.market-item{align-items:flex-start}}
 </style>
 </head>
@@ -202,6 +226,11 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <section id="start" class="panel center">
 <div style="font-size:4rem">🎯</div><h2>歡迎來到夜市！</h2><p>準備好挑戰你的手氣了嗎？</p>
 <input id="playerName" maxlength="12" placeholder="請輸入挑戰者大名" autocomplete="off">
+<fieldset class="mode-picker">
+<legend>選擇遊戲模式</legend>
+<label class="mode-option"><input type="radio" name="gameMode" value="classic" checked>經典模式</label>
+<label class="mode-option"><input type="radio" name="gameMode" id="magicMode" value="magic">魔法模式</label>
+</fieldset>
 <div class="actions"><button class="primary" onclick="startGame()">開始挑戰！</button><button class="light" onclick="openLeaderboard()">🏆 排行榜</button></div>
 <p class="muted">初始資金：50 元　・　免費圈圈：5 個</p>
 <details class="subpanel rules-panel home-rules"><summary>📖 遊戲規則（點我查看）</summary>
@@ -211,19 +240,21 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <li>每次花 <strong>20 元</strong>可買 <strong>3 個圈圈</strong>，有 <strong>20%</strong> 機率多送 1 個。</li>
 <li>套中的獎品會放進背包，可以到跳蚤市場出售：娃娃 25 元、水槍 15 元、洋芋片 5 元。</li>
 <li>出售獎品後，該獎品會從背包移除；不想賣的獎品可以保留到最後。</li>
-<li>每丟一個圈圈都會依結果獲得魔法幣，可到魔法卡商店購買下次投擲的特殊效果。</li>
+<li>在魔法模式中，每丟一個圈圈都會依結果獲得魔法幣，可到魔法卡商店買卡。攤位老闆每隔三個圈圈也會使用一張自己的魔法卡。</li>
 <li>結束遊戲後，排行榜會以剩餘遊戲幣加上背包獎品的收購價排名。</li>
 </ol><p class="muted">小提醒：遊戲中的抽獎結果是隨機的，祝你有好手氣！</p></details>
 </section>
 <section id="game" class="hidden"><div class="panel">
 <h2 id="welcome">歡迎挑戰者！</h2>
-<div class="stats game-stats">
+<p class="game-mode-label" id="gameModeLabel">經典模式</p>
+<div class="stats" id="gameStats">
 <div class="stat"><small>🎯 剩餘圈圈</small><strong id="rings">5</strong></div>
 <div class="stat"><small>💰 零用錢</small><strong id="coins">50</strong><small>元</small></div>
 <div class="stat"><small>🎁 戰利品</small><strong id="itemCount">0</strong><small>件</small></div>
-<div class="stat magic-stat"><small>🔮 魔法幣</small><strong id="magicCoins">0</strong><small id="magicCardStatus">未裝備魔法卡</small></div>
+<div class="stat magic-stat hidden" id="magicStat"><small>🔮 魔法幣</small><strong id="magicCoins">0</strong><small id="magicCardStatus">未裝備魔法卡</small></div>
 </div>
 <div class="stall"><div class="stall-title">🏮 夜市套圈圈目標柱 🏮</div>
+<div class="stall-layout" id="stallLayout">
 <div class="toss-stage" id="tossStage" aria-label="套圈圈動畫區">
 <div class="toss-target" role="group" aria-label="投擲方向">
 <button type="button" class="pole-button" aria-pressed="false"><span class="pole" aria-hidden="true"></span><span class="pole-label">左柱</span></button>
@@ -235,6 +266,12 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <div class="toss-flight"><div class="impact-burst"></div><div class="ring-shadow"></div><div class="overshoot-trail"></div><div class="flying-ring"></div><div class="cat-swat">🐱</div><div class="spark">✨</div></div>
 </template>
 <div class="toss-caption" id="tossCaption">選柱單丟，或按「一次全丟」隨機選柱！</div>
+</div>
+<aside class="stall-owner hidden" id="stallOwner" aria-label="攤位老闆">
+<div class="owner-portrait" aria-hidden="true"><span class="owner-head"></span><span class="owner-apron"></span></div>
+<strong>攤位老闆</strong>
+<p class="owner-status" id="ownerStatus" aria-live="polite"></p>
+</aside>
 </div>
 <div class="toss-power">
 <label for="tossPower">投擲力道 <span id="tossPowerValue" aria-hidden="true">50%</span></label>
@@ -248,7 +285,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <button class="primary" id="throwAllBtn" onclick="throwRing(true)" disabled>🎯 一次全丟</button>
 <button class="gold" id="buyBtn" onclick="buyRings()">➕ 花 20 元買 3 個圈圈</button>
 <button class="light" id="marketBtn" onclick="goMarket()">🏪 前往跳蚤市場</button>
-<button class="magic" id="magicShopBtn" onclick="openMagicShop()">🔮 魔法卡商店</button>
+<button class="magic hidden" id="magicShopBtn" onclick="openMagicShop()">🔮 魔法卡商店</button>
 <button class="green" id="moneyToolBtn" onclick="openMoneyTool()">💰 賺錢工具</button>
 <button class="light" id="endBtn" onclick="endGame()">🏠 不玩了，回家</button>
 </div>
@@ -298,6 +335,13 @@ const prizes=["大隻卡比獸娃娃","塑膠水槍","小包洋芋片"];
 let player="",coins=50,rings=5,backpack=[],busy=false,selectedPole=null;
 let earnedCoins=0;
 let magicCoins=0,equippedMagicCard=null;
+let magicMode=false,magicThrows=0;
+const ownerCastInterval=3;
+const ownerCards=[
+  {effect:"wind",name:"旋風卡",description:"讓圈圈偏移，降低套中率。"},
+  {effect:"frost",name:"冰霜卡",description:"減慢圈圈的飛行速度。"},
+  {effect:"seal",name:"封印卡",description:"少給 1 枚魔法幣，至少仍有 1 枚。"}
+];
 const aimBonus=0.10;
 const magicCards={
   aim:{name:"瞄準卡",cost:6,description:"下一個圈圈的初始套中率提高 10 個百分點。"},
@@ -325,7 +369,25 @@ function show(id){
     $(screen).classList.toggle("hidden",screen!==id);
   });
 }
-function startGame(){player=$("playerName").value.trim();if(!player){$("playerName").focus();alert("請先輸入挑戰者大名！");return}$("welcome").textContent=`歡迎 ${player}！祝你今天手氣旺旺！`;show("game");update()}
+function startGame(){
+  player=$("playerName").value.trim();
+  if(!player){
+    $("playerName").focus();
+    alert("請先輸入挑戰者大名！");
+    return;
+  }
+  magicMode=$("magicMode").checked;
+  $("welcome").textContent=`歡迎 ${player}！祝你今天手氣旺旺！`;
+  $("gameModeLabel").textContent=magicMode?"魔法模式":"經典模式";
+  $("gameStats").classList.toggle("game-stats",magicMode);
+  $("stallLayout").classList.toggle("with-owner",magicMode);
+  for(const id of ["magicStat","magicShopBtn","stallOwner"]){
+    $(id).classList.toggle("hidden",!magicMode);
+  }
+  if(magicMode)showNextOwnerCard();
+  show("game");
+  update();
+}
 poleButtons.forEach(button=>{
   button.addEventListener("click",()=>{
     if(busy)return;
@@ -366,10 +428,20 @@ function rollRing(hitChance,missEffect,shielded){
   return {effect:"hit",rewards:[first,second]};
 }
 
-function magicReward({effect,rewards}){
-  if(rewards.length===2)return 6;
-  if(effect==="hit")return 3;
-  return effect==="cat-block"?2:1;
+function ownerCardForThrow(number){
+  if(number%ownerCastInterval!==0)return null;
+  return ownerCards[(number/ownerCastInterval-1)%ownerCards.length];
+}
+
+function showNextOwnerCard(){
+  const nextThrow=magicThrows+ownerCastInterval-magicThrows%ownerCastInterval;
+  const nextCard=ownerCardForThrow(nextThrow);
+  $("ownerStatus").textContent=`第 ${nextThrow} 個圈圈：${nextCard.name}。${nextCard.description}`;
+}
+
+function magicReward({effect,rewards,ownerCard}){
+  const reward=rewards.length===2?6:effect==="hit"?3:effect==="cat-block"?2:1;
+  return ownerCard?.effect==="seal"?Math.max(1,reward-1):reward;
 }
 
 function findTossImpact(outcomes,target){
@@ -431,17 +503,22 @@ function throwRing(all=false){
   const missEffect=power<minHitPower?"power-miss":power>maxHitPower?"overshoot":"miss";
   const hitChance=missEffect==="miss"?0.10:0.05;
   const count=all?rings:1;
-  const magicCard=equippedMagicCard;
+  const magicCard=magicMode?equippedMagicCard:null;
+  const flightMs=1500-power*5;
   const outcomes=Array.from({length:count},(_,index)=>{
     const target=all?poleButtons[Math.floor(Math.random()*poleButtons.length)]:selectedPole;
     const first=index===0;
-    const chance=hitChance+(first&&magicCard==="aim"?aimBonus:0);
-    return {target,...rollRing(chance,missEffect,first&&magicCard==="shield")};
+    const ownerCard=magicMode?ownerCardForThrow(magicThrows+index+1):null;
+    const aimChance=hitChance+(first&&magicCard==="aim"?aimBonus:0);
+    const chance=ownerCard?.effect==="wind"?Math.max(0.02,aimChance-0.04):aimChance;
+    const duration=ownerCard?.effect==="frost"?flightMs+220:flightMs;
+    return {target,ownerCard,duration,...rollRing(chance,missEffect,first&&magicCard==="shield")};
   });
-  const flightMs=1500-power*5;
-  const impactMs=Math.round(flightMs*.8);
+  if(magicMode)magicThrows+=count;
+  const ownerCardsUsed=[...new Set(outcomes.map(outcome=>outcome.ownerCard).filter(Boolean))];
   const launchInterval=Math.min(55,240/Math.max(1,count-1));
   const launchDelay=index=>Math.round(index*launchInterval);
+  const poleImpactDelay=index=>Math.round(outcomes[index].duration*.8)+launchDelay(index);
   const excessPower=power-maxHitPower;
   const overshootDrift=18+excessPower*.2;
 
@@ -452,7 +529,7 @@ function throwRing(all=false){
   const stage=$("tossStage");
   stage.style.setProperty("--flight-duration",flightMs+"ms");
   stage.style.setProperty("--flight-lift",(power-50)*.34+"px");
-  stage.style.setProperty("--impact-delay",impactMs+"ms");
+  stage.style.setProperty("--impact-delay",Math.round(flightMs*.8)+"ms");
   stage.style.setProperty("--spark-delay",Math.round(flightMs*.576)+"ms");
   if(missEffect==="power-miss"){
     stage.style.setProperty("--power-peak",-(50+power)+"px");
@@ -463,13 +540,13 @@ function throwRing(all=false){
   }
 
   const stageImpact=findTossImpact(outcomes);
-  if(stageImpact)stage.style.setProperty("--pole-impact-delay",(impactMs+launchDelay(stageImpact.index))+"ms");
+  if(stageImpact)stage.style.setProperty("--pole-impact-delay",poleImpactDelay(stageImpact.index)+"ms");
   const affectedPoles=[];
   for(const button of poleButtons){
     const impact=findTossImpact(outcomes,button);
     if(!impact)continue;
     const pole=button.querySelector(".pole");
-    pole.style.setProperty("--pole-impact-delay",(impactMs+launchDelay(impact.index))+"ms");
+    pole.style.setProperty("--pole-impact-delay",poleImpactDelay(impact.index)+"ms");
     pole.classList.add("pole-"+impact.effect);
     affectedPoles.push(pole);
   }
@@ -478,14 +555,21 @@ function throwRing(all=false){
   const template=$("tossFlightTemplate");
   const animationGroup=document.createDocumentFragment();
   let settleMs=0;
-  outcomes.forEach(({target,effect,rewards},index)=>{
+  outcomes.forEach(({target,effect,rewards,ownerCard,duration},index)=>{
     const flight=template.content.firstElementChild.cloneNode(true);
     const x=targetOffsets.get(target);
     const delay=launchDelay(index);
     flight.style.setProperty("--target-x",x+"px");
-    flight.style.setProperty("--x1",x*.28+"px");
-    flight.style.setProperty("--x2",x*.58+"px");
-    flight.style.setProperty("--x3",x*.82+"px");
+    const drift=ownerCard?.effect==="wind"?(x>0?-22:22):0;
+    flight.style.setProperty("--x1",(x*.28+drift*.5)+"px");
+    flight.style.setProperty("--x2",(x*.58+drift)+"px");
+    flight.style.setProperty("--x3",(x*.82+drift*.5)+"px");
+    if(duration!==flightMs){
+      flight.style.setProperty("--flight-duration",duration+"ms");
+      flight.style.setProperty("--impact-delay",Math.round(duration*.8)+"ms");
+      flight.style.setProperty("--spark-delay",Math.round(duration*.576)+"ms");
+    }
+    if(ownerCard)flight.classList.add("owner-"+ownerCard.effect);
     flight.style.setProperty("--miss-end",(effect==="miss"?x+(x<0?-22:22):x)+"px");
     if(effect==="overshoot")flight.style.setProperty("--overshoot-x",(x+(x<0?-overshootDrift:overshootDrift))+"px");
     flight.style.setProperty("--launch-delay",delay+"ms");
@@ -494,12 +578,16 @@ function throwRing(all=false){
     if(rewards.length===2)flight.classList.add("miracle");
     animationGroup.append(flight);
     const powerMiss=effect==="power-miss"||effect==="overshoot";
-    settleMs=Math.max(settleMs,delay+flightMs+(powerMiss?280:250));
+    settleMs=Math.max(settleMs,delay+duration+(powerMiss?280:250));
   });
 
   $("tossCaption").textContent=all?`隨機選柱！${count} 個圈圈飛出去啦！`:`瞄準${selectedPole.textContent.trim()}！圈圈飛出去啦！`;
   const notice=$("notice");
   notice.textContent=magicCard?`🔮 ${magicCards[magicCard].name}已發動！圈圈正在飛向獎品架……`:"🎯 圈圈正在飛向獎品架……";
+  if(ownerCardsUsed.length){
+    $("stallOwner").classList.add("owner-casting");
+    $("ownerStatus").textContent=`老闆出牌！${ownerCardsUsed.map(card=>card.name).join("、")}。`;
+  }
 
   requestAnimationFrame(()=>{
     stage.classList.add("throwing");
@@ -510,12 +598,17 @@ function throwRing(all=false){
       stage.classList.remove("throwing","hit","miss");
       affectedPoles.forEach(pole=>pole.classList.remove("pole-hit","pole-miss"));
       showTossResult(outcomes,all);
-      const earnedMagic=outcomes.reduce((total,outcome)=>total+magicReward(outcome),0);
-      magicCoins+=earnedMagic;
-      notice.textContent+=` 🔮 獲得 ${earnedMagic} 枚魔法幣。`;
-      if(magicCard==="recover"&&outcomes[0].rewards.length===0){
-        rings++;
-        notice.textContent+=" 回收卡取回 1 個圈圈！";
+      if(magicMode){
+        const earnedMagic=outcomes.reduce((total,outcome)=>total+magicReward(outcome),0);
+        magicCoins+=earnedMagic;
+        notice.textContent+=` 🔮 獲得 ${earnedMagic} 枚魔法幣。`;
+        if(ownerCardsUsed.length)notice.textContent+=` 老闆用了${ownerCardsUsed.map(card=>card.name).join("、")}。`;
+        if(magicCard==="recover"&&outcomes[0].rewards.length===0){
+          rings++;
+          notice.textContent+=" 回收卡取回 1 個圈圈！";
+        }
+        $("stallOwner").classList.remove("owner-casting");
+        showNextOwnerCard();
       }
       busy=false;
       update();
@@ -549,13 +642,13 @@ function renderMagicShop(){
 }
 
 function openMagicShop(){
-  if(busy||currentScreen!=="game")return;
+  if(!magicMode||busy||currentScreen!=="game")return;
   renderMagicShop();
   show("magicShop");
 }
 
 function buyMagicCard(id){
-  if(currentScreen!=="magicShop"||busy||equippedMagicCard||!Object.prototype.hasOwnProperty.call(magicCards,id))return;
+  if(!magicMode||currentScreen!=="magicShop"||busy||equippedMagicCard||!Object.prototype.hasOwnProperty.call(magicCards,id))return;
   const card=magicCards[id];
   if(magicCoins<card.cost)return;
   magicCoins-=card.cost;
