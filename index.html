@@ -492,7 +492,7 @@ function openMoneyTool(){
   const frame=$("moneyToolFrame");
   $("moneyToolCoins").textContent=coins;
   show("moneyTool");
-  if(!frame.hasAttribute("src"))frame.setAttribute("src","./money-tool.html?v=challenge-end");
+  if(!frame.hasAttribute("src"))frame.setAttribute("src","./money-tool.html?v=card-flip");
 }
 
 function creditCoins(amount){
@@ -573,7 +573,14 @@ function sellItem(i){
   $("marketNotice").textContent=`老闆說：「${item} 我收了！給你 ${earned} 元！」`;
   renderMarket();
 }
-function backToGame(){show("game");update()}
+function backToGame(){
+  if(currentScreen==="moneyTool"){
+    const frame=$("moneyToolFrame");
+    if(frame.contentDocument)frame.contentWindow?.settlePendingRound?.();
+  }
+  show("game");
+  update();
+}
 function endGame(){
   if(busy||(currentScreen!=="game"&&currentScreen!=="market"))return;
   const score=coins+backpack.reduce((value,prize)=>value+prices[prize],0);
