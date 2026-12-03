@@ -8,7 +8,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:#fff4dc;color:#392820;font:1rem/1.5 "Noto Sans TC",system-ui,sans-serif}
 main{width:min(100%,640px);margin:auto;padding:clamp(12px,4vw,24px)}
-h1{font-size:clamp(1.25rem,4.5vw,1.65rem);color:#942f26;margin:0 0 4px}
+.challenge-header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 0 6px}
+h1{font-size:clamp(1.25rem,4.5vw,1.65rem);color:#942f26;margin:0}
+.challenge-score{margin:0;padding:3px 8px;border:1px solid #e0b865;border-radius:8px;background:#ffe7ac;color:#713b20;font-size:.88rem;font-weight:700}
+.challenge-score strong{margin-left:.2em;font-size:1.05rem;font-variant-numeric:tabular-nums}
 .rules{font-size:.86rem;margin:0 0 12px}
 .table{display:grid;gap:11px;background:#396044;border:2px solid #2c4c36;border-radius:13px;padding:12px;color:#fff8e9}
 .hand h2{font-size:.94rem;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 5px}
@@ -27,8 +30,11 @@ button:focus-visible{outline:2px solid #392820;outline-offset:2px}
 </head>
 <body>
 <main id="twentyOne">
+<div class="challenge-header">
 <h1>21 點撲克大戰</h1>
-<p class="rules">點數越接近 21 越好，超過 21 就爆牌。A 算 1 點，J、Q、K 算 10 點。每勝一局可得 10 元遊戲幣。</p>
+<p class="challenge-score">挑戰分數 <strong id="challengeScore">100</strong></p>
+</div>
+<p class="rules">點數越接近 21 越好，超過 21 就爆牌。A 算 1 點，J、Q、K 算 10 點。每勝一局可得 10 元遊戲幣，輸一局扣 10 分挑戰分數。</p>
 <div class="table">
 <section class="hand" aria-labelledby="dealerTitle">
 <h2><span id="dealerTitle">莊家</span><span class="score" id="dealerScore">—</span></h2>
@@ -55,11 +61,13 @@ const suits=[
   {symbol:"♣",name:"梅花",red:false}
 ];
 const winReward=10;
+const lossPenalty=10;
 const byId=id=>document.getElementById(id);
 const dealBtn=byId("dealBtn");
 const hitBtn=byId("hitBtn");
 const standBtn=byId("standBtn");
 let deck=[],playerHand=[],dealerHand=[],playing=false;
+let challengeScore=100;
 
 function shuffledDeck(){
   const cards=suits.flatMap(suit=>ranks.map((rank,i)=>({rank,suit,value:Math.min(i+1,10)})));
@@ -102,6 +110,7 @@ function render(){
   showHand("playerCards",playerHand);
   byId("dealerScore").textContent=playing?"第一張蓋牌":points(dealerHand)+" 點";
   byId("playerScore").textContent=points(playerHand)+" 點";
+  byId("challengeScore").textContent=challengeScore;
   dealBtn.disabled=playing;
   hitBtn.disabled=!playing;
   standBtn.disabled=!playing;
@@ -120,20 +129,23 @@ function deal(){
 }
 
 function finishRound(){
+  if(!playing)return;
   playing=false;
   const playerScore=points(playerHand);
   const dealerScore=points(dealerHand);
+  const playerBusted=playerScore>21;
+  const playerLost=playerBusted||(dealerScore<=21&&playerScore<dealerScore);
   let message;
-  if(playerScore>21){
-    message="爆牌了！你的點數超過 21 點。";
-  }else if(dealerScore>21||playerScore>dealerScore){
-    const credited=window.frameElement&&typeof window.parent.addGameCoins==="function"&&window.parent.addGameCoins(winReward);
-    const result=dealerScore>21?"莊家爆牌，你贏了！":`你以 ${playerScore} 點擊敗莊家的 ${dealerScore} 點！`;
-    message=credited?`${result} 獲得 ${winReward} 元遊戲幣。`:result;
+  if(playerLost){
+    challengeScore-=lossPenalty;
+    const result=playerBusted?"爆牌了！你的點數超過 21 點。":`莊家以 ${dealerScore} 點勝出。你拿到 ${playerScore} 點。`;
+    message=`${result} 挑戰分數扣 ${lossPenalty} 分。`;
   }else if(playerScore===dealerScore){
     message=`雙方都是 ${playerScore} 點，平手！`;
   }else{
-    message=`莊家以 ${dealerScore} 點勝出。你拿到 ${playerScore} 點。`;
+    const credited=window.frameElement&&typeof window.parent.addGameCoins==="function"&&window.parent.addGameCoins(winReward);
+    const result=dealerScore>21?"莊家爆牌，你贏了！":`你以 ${playerScore} 點擊敗莊家的 ${dealerScore} 點！`;
+    message=credited?`${result} 獲得 ${winReward} 元遊戲幣。`:result;
   }
   byId("roundStatus").textContent=message;
   dealBtn.textContent="再玩一局";
