@@ -49,6 +49,39 @@ button.magic{background:#6c3b87;color:#fff;box-shadow:0 4px 0 #492960}
 .magic-card-item p{margin:3px 0 0}
 .magic-card-item button{flex:none}
 .toss-flight.magic-active .flying-ring{filter:drop-shadow(0 0 6px #9456d7)}
+.spell-aim{--spell-color:#a44018;--spell-light:#ffd581;--spell-spin:0deg}
+.spell-shield{--spell-color:#234c8a;--spell-light:#b8cfff;--spell-spin:0deg;--spell-radius:22%}
+.spell-recover{--spell-color:#26684a;--spell-light:#b4f4a4;--spell-spin:-35deg}
+.spell-wind{--spell-color:#186358;--spell-light:#a6efdc;--spell-spin:115deg;--spell-border:dashed}
+.spell-frost{--spell-color:#265792;--spell-light:#ccedff;--spell-spin:30deg}
+.spell-seal{--spell-color:#803361;--spell-light:#f6c4ed;--spell-spin:0deg;--spell-border:double;--spell-radius:22%}
+.spell-pulse{
+  position:absolute;z-index:6;pointer-events:none;display:grid;place-items:center;width:38px;height:38px;
+  left:calc(50% + var(--target-x) + 13px);top:21%;opacity:0;border:3px var(--spell-border,solid) var(--spell-color);
+  border-radius:var(--spell-radius,50%);background:var(--spell-light);color:var(--spell-color);font-size:1.35rem;font-weight:900;
+  box-shadow:0 0 16px 6px var(--spell-light);
+  animation:spellPulse .62s ease-out var(--spell-start) both
+}
+.spell-pulse.player-spell{left:calc(50% + var(--target-x) - 13px);top:39%}
+@keyframes spellPulse{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.42)}
+  20%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}
+  65%{opacity:.85}
+  100%{opacity:0;transform:translate(-50%,-65%) rotate(var(--spell-spin)) scale(1.85)}
+}
+.spell-casts{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;list-style:none;margin:10px auto 0;padding:0}
+.spell-casts:empty{display:none}
+.spell-cast{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 7px;padding:5px 9px;
+  border:1px solid var(--spell-color);border-radius:10px;background:var(--spell-light);color:var(--spell-color);
+  animation:spellCastIn .24s ease-out var(--spell-start) both
+}
+.spell-cast small{font-size:.75rem;font-weight:700}
+@keyframes spellCastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  .spell-pulse{animation:none}
+  .spell-cast{animation:none}
+}
 .stat{background:#fff0cc;border:2px solid #efcf86;border-radius:15px;padding:12px;text-align:center}
 .stat small{display:block;color:#80633e;font-weight:700}.stat strong{font-size:1.55rem;color:var(--red)}
 .stall{background:linear-gradient(#f6c75e,#e99b39);border:5px solid #a84c2c;border-radius:20px;padding:22px 15px;margin:18px 0;text-align:center;box-shadow:inset 0 0 0 4px #ffe6a1}
@@ -273,6 +306,7 @@ footer{text-align:center;color:#8c704d;padding:0 12px 25px;font-size:.85rem}
 <p class="owner-status" id="ownerStatus" aria-live="polite"></p>
 </aside>
 </div>
+<ul class="spell-casts" id="spellCasts" aria-label="本次使用的技能"></ul>
 <div class="toss-power">
 <label for="tossPower">投擲力道 <span id="tossPowerValue" aria-hidden="true">50%</span></label>
 <input id="tossPower" type="range" min="0" max="100" value="50" aria-describedby="tossPowerHint">
@@ -338,15 +372,15 @@ let magicCoins=0,equippedMagicCard=null;
 let magicMode=false,magicThrows=0;
 const ownerCastInterval=3;
 const ownerCards=[
-  {effect:"wind",name:"旋風卡",description:"讓圈圈偏移，降低套中率。"},
-  {effect:"frost",name:"冰霜卡",description:"減慢圈圈的飛行速度。"},
-  {effect:"seal",name:"封印卡",description:"少給 1 枚魔法幣，至少仍有 1 枚。"}
+  {effect:"wind",symbol:"≋",name:"旋風卡",description:"讓圈圈偏移，降低套中率。"},
+  {effect:"frost",symbol:"❄",name:"冰霜卡",description:"減慢圈圈的飛行速度。"},
+  {effect:"seal",symbol:"◇",name:"封印卡",description:"少給 1 枚魔法幣，至少仍有 1 枚。"}
 ];
 const aimBonus=0.10;
 const magicCards={
-  aim:{name:"瞄準卡",cost:6,description:"下一個圈圈的初始套中率提高 10 個百分點。"},
-  shield:{name:"護圈卡",cost:3,description:"保護下一個圈圈，擋住貓咪的攔截。"},
-  recover:{name:"回收卡",cost:8,description:"下一個圈圈若沒套中，就把這個圈圈取回。"}
+  aim:{symbol:"◎",name:"瞄準卡",cost:6,description:"下一個圈圈的初始套中率提高 10 個百分點。"},
+  shield:{symbol:"⬡",name:"護圈卡",cost:3,description:"保護下一個圈圈，擋住貓咪的攔截。"},
+  recover:{symbol:"↶",name:"回收卡",cost:8,description:"下一個圈圈若沒套中，就把這個圈圈取回。"}
 };
 let currentScreen="start";
 let leaderboardReturn="start";
@@ -442,6 +476,41 @@ function showNextOwnerCard(){
 function magicReward({effect,rewards,ownerCard}){
   const reward=rewards.length===2?6:effect==="hit"?3:effect==="cat-block"?2:1;
   return ownerCard?.effect==="seal"?Math.max(1,reward-1):reward;
+}
+
+function addSpellEffect(flight,casts,id,card,actor,ring,start){
+  const effect=document.createElement("span");
+  effect.className=`spell-pulse spell-${id} ${actor}-spell`;
+  effect.style.setProperty("--spell-start",start+"ms");
+  effect.textContent=card.symbol;
+  flight.append(effect);
+
+  if(!casts.has(id))casts.set(id,{card,actor,rings:[],start});
+  casts.get(id).rings.push(ring);
+}
+
+function renderSpellCasts(casts,lastThrowWasBatch){
+  const entries=document.createDocumentFragment();
+  for(const [id,{card,actor,rings,start}] of casts){
+    const entry=document.createElement("li");
+    entry.className="spell-cast spell-"+id;
+    entry.style.setProperty("--spell-start",start+"ms");
+    const icon=document.createElement("span");
+    icon.setAttribute("aria-hidden","true");
+    icon.textContent=card.symbol;
+    const who=document.createElement("small");
+    who.textContent=actor==="player"?"玩家":"老闆";
+    const name=document.createElement("strong");
+    name.textContent=card.name;
+    entry.append(icon,who,name);
+    if(lastThrowWasBatch){
+      const targets=document.createElement("small");
+      targets.textContent=`第 ${rings.join("、")} 個圈圈`;
+      entry.append(targets);
+    }
+    entries.append(entry);
+  }
+  $("spellCasts").replaceChildren(entries);
 }
 
 function findTossImpact(outcomes,target){
@@ -554,6 +623,7 @@ function throwRing(all=false){
   const flights=$("tossFlights");
   const template=$("tossFlightTemplate");
   const animationGroup=document.createDocumentFragment();
+  const spellCasts=new Map();
   let settleMs=0;
   outcomes.forEach(({target,effect,rewards,ownerCard,duration},index)=>{
     const flight=template.content.firstElementChild.cloneNode(true);
@@ -574,7 +644,12 @@ function throwRing(all=false){
     if(effect==="overshoot")flight.style.setProperty("--overshoot-x",(x+(x<0?-overshootDrift:overshootDrift))+"px");
     flight.style.setProperty("--launch-delay",delay+"ms");
     flight.classList.add(effect);
-    if(index===0&&magicCard)flight.classList.add("magic-active");
+    const spellStart=delay+Math.round(duration*.32);
+    if(index===0&&magicCard){
+      flight.classList.add("magic-active");
+      addSpellEffect(flight,spellCasts,magicCard,magicCards[magicCard],"player",index+1,spellStart);
+    }
+    if(ownerCard)addSpellEffect(flight,spellCasts,ownerCard.effect,ownerCard,"owner",index+1,spellStart);
     if(rewards.length===2)flight.classList.add("miracle");
     animationGroup.append(flight);
     const powerMiss=effect==="power-miss"||effect==="overshoot";
@@ -593,6 +668,7 @@ function throwRing(all=false){
     stage.classList.add("throwing");
     if(stageImpact)stage.classList.add(stageImpact.effect);
     flights.replaceChildren(animationGroup);
+    renderSpellCasts(spellCasts,all);
     setTimeout(()=>{
       flights.replaceChildren();
       stage.classList.remove("throwing","hit","miss");
@@ -602,6 +678,7 @@ function throwRing(all=false){
         const earnedMagic=outcomes.reduce((total,outcome)=>total+magicReward(outcome),0);
         magicCoins+=earnedMagic;
         notice.textContent+=` 🔮 獲得 ${earnedMagic} 枚魔法幣。`;
+        if(magicCard)notice.textContent+=` 使用了${magicCards[magicCard].name}。`;
         if(ownerCardsUsed.length)notice.textContent+=` 老闆用了${ownerCardsUsed.map(card=>card.name).join("、")}。`;
         if(magicCard==="recover"&&outcomes[0].rewards.length===0){
           rings++;
